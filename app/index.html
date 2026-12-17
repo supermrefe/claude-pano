@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pano</title>
+<meta name="claude:search" content="Desktop board of Claude Code sessions: shows the latest state of every session on this computer in one list. Status counters double as filters, with a search box; waiting, working and quiet sessions are grouped, and clicking a card opens that session. Dense, dark, self-refreshing status list.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Always dark, black background. */
+:root,:root[data-theme=light],:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#000000;
+  --panel:#111214;
+  --hover:#1a1c20;
+  --ink:#eceef1;
+  --dim:#9aa1ad;
+  --line:#25282e;
+  --bende:#ff8a3d;
+  --yarim:#f26b6b;
+  --calisiyor:#6aa6ff;
+  --baskasinda:#b794ff;
+  --sessiz:#4cc79a;
+  --sendeBg:#241509;
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+svg{flex:none}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 14px 10px;border-bottom:1px solid var(--line)}
+.ust{display:flex;align-items:center;gap:8px}
+h1{font-size:20px;font-weight:700;margin:0;letter-spacing:-.01em}
+.zaman{color:var(--dim);font-size:12px;flex:1}
+.ib{display:grid;place-items:center;width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;transition:background .15s}
+.ib:hover{background:var(--hover)}
+.ib:focus-visible,.chip:focus-visible,.kart:focus-visible,.ara input:focus-visible{outline:2px solid var(--calisiyor);outline-offset:2px}
+.ib.donuyor svg{animation:don .8s linear infinite}
+@keyframes don{to{transform:rotate(360deg)}}
+.cipler{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.chip{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px;display:flex;flex-direction:column;gap:1px;transition:border-color .15s,background .15s}
+.chip:hover{background:var(--hover)}
+.chip b{font-size:20px;font-weight:700;line-height:1.1;color:var(--r)}
+.chip span{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip[aria-pressed=true]{border-color:var(--r);box-shadow:inset 0 0 0 1px var(--r)}
+.ara{position:relative;margin-top:8px}
+.ara svg{position:absolute;left:10px;top:50%;translate:0 -50%;color:var(--dim)}
+.ara input{width:100%;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:14px;padding:0 10px 0 32px}
+.ara input::placeholder{color:var(--dim)}
+.hata{display:none;margin-top:8px;padding:8px 10px;border-radius:8px;background:#2a1416;color:var(--yarim);font-size:12.5px}
+.hata.var{display:block}
+main{padding:6px 14px 28px}
+.grup{margin-top:12px}
+.gb{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:12px;font-weight:700;color:var(--r);letter-spacing:.01em}
+.gb .say{color:var(--dim);font-weight:500}
+.gb hr{flex:1;border:0;border-top:1px solid var(--line);margin:0}
+.kart{display:block;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px 10px;margin-bottom:6px;cursor:pointer;transition:background .15s,border-color .15s;position:relative}
+.kart::before{content:"";position:absolute;left:-1px;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--r)}
+.kart:hover{background:var(--hover);border-color:color-mix(in srgb,var(--r) 45%,var(--line))}
+.kb{display:flex;align-items:center;gap:7px}
+.kb svg{color:var(--r)}
+.ad{font-weight:600;font-size:14px;color:var(--ink);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kart:hover .ad{color:var(--r)}
+.ne{font-size:12px;color:var(--dim);white-space:nowrap}
+.ne.eski{color:var(--bende);font-weight:600}
+.metin{margin:3px 0 0 21px;color:var(--dim);font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.sende{margin:6px 0 0 21px;padding:5px 8px;border-radius:6px;background:var(--sendeBg);color:var(--bende);font-size:12.5px;font-weight:600;display:flex;gap:6px;align-items:flex-start;overflow-wrap:anywhere}
+.not{margin:4px 0 0 21px;color:var(--dim);font-size:12px;font-style:italic}
+.bos{color:var(--dim);text-align:center;padding:40px 10px}
+.iskelet{height:62px;border-radius:10px;background:var(--panel);border:1px solid var(--line);margin-bottom:6px;animation:nefes 1.4s ease-in-out infinite}
+@keyframes nefes{50%{opacity:.5}}
+.kur{display:grid;gap:12px;justify-items:start;padding:28px 4px}
+.kur button{font:inherit;font-weight:600;height:40px;padding:0 16px;border-radius:8px;border:0;background:var(--bende);color:#fff;cursor:pointer}
+.ipucu{color:var(--dim);font-size:11.5px;text-align:center;margin-top:16px}
+kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px}
+@media (max-width:420px){.cipler{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="ust">
+    <h1>Pano</h1>
+    <span class="zaman" id="zaman" aria-live="polite"></span>
+    <button class="ib" id="ayar" type="button" hidden>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+    <button class="ib" id="yenile" type="button" aria-label="Refresh (R)" title="Refresh (R)" hidden>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+    </button>
+  </div>
+  <div class="cipler" id="cipler" role="group" aria-label="Filter by status"></div>
+  <label class="ara">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="ara" type="search" placeholder="Search sessions…  ( / )" aria-label="Search sessions" autocomplete="off">
+  </label>
+  <div class="hata" id="hata" role="alert"></div>
+</header>
+<main id="liste" aria-live="polite">
+  <div class="iskelet"></div><div class="iskelet"></div><div class="iskelet"></div><div class="iskelet"></div>
+</main>
+<script>
+{
+// Where pano.mjs lives on this computer. Change it with the gear button; cmd.exe expands %VARS%.
+const VARSAYILAN_YOL='%USERPROFILE%\\claude-pano\\scripts\\pano.mjs';
+let betikYolu=VARSAYILAN_YOL;try{betikYolu=localStorage.getItem('pano-betik')||VARSAYILAN_YOL}catch{}
+const TR=(navigator.language||'').toLowerCase().startsWith('tr');
+const Y=TR?{
+  bende:['Bende bekleyen','Bende'],yarim:['Yarım kalan','Yarım'],calisiyor:['Çalışıyor','Çalışıyor'],baskasinda:['Başkasında bekleyen','Başkasında'],sessiz:['Sessiz / tamamlandı','Sessiz'],
+  kaldir:'Süzgeci kaldır',goster:' göster',ac:', oturumu aç',guncel:'güncellendi ',sessizGoster:n=>n+' sessiz oturumu göster',
+  sonucYok:q=>'"'+q+'" için sonuç yok.',bos:'Bu başlıkta oturum yok.',ipucu:'<kbd>/</kbd> ara · <kbd>R</kbd> yenile · <kbd>Esc</kbd> süzgeçleri temizle',
+  okunamadi:'Pano okunamadı: ',acilamadi:'Oturum açılamadı: ',kurGerek:'Pano bilgisayardaki oturum kayıtlarını okur; bunun için uygulama olarak kurulması gerekir.',
+  uygAc:'Uygulamayı aç',uygKur:'Uygulama olarak kur',olmadi:'Olmadı: ',yalnizMasaustu:'Bu sayfa yalnız Claude masaüstü uygulamasında, uygulama olarak kurulunca çalışır.',
+  izinIste:'Pano, oturum kayıtlarını okuyan küçük betiği çalıştırmak için izin istiyor.',izinVer:'İzin ver ve aç',yolSor:'pano.mjs dosyasının yolu:',yolBtn:'Betik yolu'
+}:{
+  bende:['Waiting on me','On me'],yarim:['Interrupted','Interrupted'],calisiyor:['Working','Working'],baskasinda:['Waiting on others','On others'],sessiz:['Quiet / done','Quiet'],
+  kaldir:'Clear filter',goster:' only',ac:', open session',guncel:'updated ',sessizGoster:n=>'Show '+n+' quiet sessions',
+  sonucYok:q=>'No results for "'+q+'".',bos:'No sessions here.',ipucu:'<kbd>/</kbd> search · <kbd>R</kbd> refresh · <kbd>Esc</kbd> clear filters',
+  okunamadi:'Could not read the board: ',acilamadi:'Could not open the session: ',kurGerek:'Pano reads the session records on this computer, so it has to be installed as an app.',
+  uygAc:'Open the app',uygKur:'Install as an app',olmadi:'Failed: ',yalnizMasaustu:'This page works only in the Claude desktop app, installed as an app.',
+  izinIste:'Pano asks for permission to run the small script that reads your session records.',izinVer:'Allow and open',yolSor:'Path to pano.mjs:',yolBtn:'Script path'
+};
+const komut=arg=>'node "'+betikYolu+'" '+arg;
+const LINK=/^claude:\/\/claude\.ai\/epitaxy\/local_[0-9a-f-]+$/;
+const DURUM={
+  bende:{ad:Y.bende[0],kisa:Y.bende[1],ikon:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'},
+  yarim:{ad:Y.yarim[0],kisa:Y.yarim[1],ikon:'<path d="M12 3 2 21h20L12 3z"/><path d="M12 10v4M12 17.5v.5"/>'},
+  calisiyor:{ad:Y.calisiyor[0],kisa:Y.calisiyor[1],ikon:'<path d="M5 12h14M13 6l6 6-6 6"/>'},
+  baskasinda:{ad:Y.baskasinda[0],kisa:Y.baskasinda[1],ikon:'<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"/>'},
+  sessiz:{ad:Y.sessiz[0],kisa:Y.sessiz[1],ikon:'<path d="m5 12.5 4.5 4.5L19 7.5"/>'}
+};
+const SIRA=['bende','yarim','calisiyor','baskasinda','sessiz'];
+const CIP=['bende','calisiyor','baskasinda','sessiz'];
+const $=id=>document.getElementById(id);
+const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+const svg=(icerik,boy=14)=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('width',boy);s.setAttribute('height',boy);s.setAttribute('viewBox','0 0 24 24');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','2.2');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('aria-hidden','true');s.innerHTML=icerik;return s};
+const renk=d=>'var(--'+d+')';
+
+let veri=null,desk=null,suzgec=null,sorgu='',sessizAcik=false;
+try{const k=JSON.parse(localStorage.getItem('pano-ayar')||'{}');suzgec=k.suzgec||null;sessizAcik=!!k.sessizAcik}catch{}
+const kaydet=()=>{try{localStorage.setItem('pano-ayar',JSON.stringify({suzgec,sessizAcik}))}catch{}};
+
+function once(ms){
+  if(!ms)return"";const rtf=new Intl.RelativeTimeFormat(TR?"tr":"en",{numeric:"auto"});const dk=Math.round((ms-Date.now())/6e4);
+  if(dk>-1)return rtf.format(0,"minute");if(dk>-60)return rtf.format(dk,"minute");
+  const sa=Math.round(dk/60);if(sa>-24)return rtf.format(sa,"hour");return rtf.format(Math.round(sa/24),"day");
+}
+function saat(ms){if(!ms)return'';const d=new Date(ms),p=n=>String(n).padStart(2,'0');return p(d.getHours())+':'+p(d.getMinutes())}
+
+function cipleriCiz(sat){
+  const C=$('cipler');C.replaceChildren();
+  for(const d of CIP){
+    const n=sat.filter(s=>s.durum===d||(d==='bende'&&s.durum==='yarim')).length;
+    const b=el('button','chip');b.type='button';b.style.setProperty('--r',renk(d));
+    b.setAttribute('aria-pressed',String(suzgec===d));
+    b.append(el('b',null,String(n)),el('span',null,DURUM[d].kisa));
+    b.title=suzgec===d?Y.kaldir:DURUM[d].ad+Y.goster;
+    b.onclick=()=>{suzgec=suzgec===d?null:d;if(d==='sessiz'&&suzgec)sessizAcik=true;kaydet();ciz()};
+    C.append(b);
+  }
+}
+
+function kartYap(s){
+  const d=s.durum;
+  const k=el('div','kart');k.tabIndex=0;k.setAttribute('role','link');k.style.setProperty('--r',renk(d));
+  k.dataset.link=String(s.link||'');k.setAttribute('aria-label',String(s.baslik||'')+', '+DURUM[d].ad+Y.ac);
+  const ust=el('div','kb');ust.append(svg(DURUM[d].ikon,14));
+  const ad=el('span','ad',String(s.baslik||''));ad.title=String(s.baslik||'');ust.append(ad);
+  const eskiMi=(d==='bende'||d==='baskasinda')&&Date.now()-s.son>3*864e5;
+  const ne=el('span','ne'+(eskiMi?' eski':''),once(s.son));ne.title=new Date(s.son).toLocaleString();ust.append(ne);
+  k.append(ust);
+  const m=el('p','metin',String(s.metin||''));m.title=String(s.metin||'');k.append(m);
+  if(s.sende){const x=el('div','sende');x.append(svg('<path d="M5 12h14M13 6l6 6-6 6"/>',13),el('span',null,String(s.sende)));k.append(x)}
+  if(s.not)k.append(el('p','not','Not: '+s.not));
+  return k;
+}
+
+function ciz(){
+  const sat=(veri&&Array.isArray(veri.satirlar))?veri.satirlar:[];
+  cipleriCiz(sat);
+  $('zaman').textContent=veri?(Y.guncel+saat(veri.uretildi)):'';
+  const q=sorgu.trim().toLocaleLowerCase();
+  const uyan=s=>!q||[s.baslik,s.metin,s.sende,s.not].join(' ').toLocaleLowerCase().includes(q);
+  const L=$('liste');L.replaceChildren();
+  let toplam=0;
+  for(const d of SIRA){
+    if(suzgec&&!(d===suzgec||(suzgec==='bende'&&d==='yarim')))continue;
+    const g=sat.filter(s=>s.durum===d&&uyan(s));if(!g.length)continue;
+    const grup=el('section','grup');grup.style.setProperty('--r',renk(d));
+    const gb=el('h2','gb');gb.append(el('span',null,DURUM[d].ad),el('span','say',String(g.length)),el('hr'));
+    grup.append(gb);
+    const gizli=d==='sessiz'&&!sessizAcik&&!suzgec&&!q;
+    if(gizli){
+      const b=el('button','chip');b.type='button';b.style.cssText='width:100%;flex-direction:row;justify-content:center;--r:var(--sessiz)';
+      b.append(el('span',null,Y.sessizGoster(g.length)));b.onclick=()=>{sessizAcik=true;kaydet();ciz()};grup.append(b);
+    }else for(const s of g)grup.append(kartYap(s));
+    L.append(grup);toplam+=g.length;
+  }
+  if(!toplam)L.append(el('p','bos',q?Y.sonucYok(sorgu):Y.bos));
+  const ip=el('p','ipucu');ip.innerHTML=Y.ipucu;L.append(ip);
+}
+
+async function yenile(){
+  const b=$('yenile');b.classList.add('donuyor');
+  try{
+    const r=await desk.childProcess.exec(komut('--json'),{timeout:20000});
+    if(r.code!==0)throw new Error((r.stderr||'').slice(0,200)||'betik hata verdi');
+    veri=JSON.parse(r.stdout);$('hata').classList.remove('var');ciz();
+  }catch(e){const h=$('hata');h.textContent=Y.okunamadi+(e&&e.message||e);h.classList.add('var');if(!veri)$('liste').replaceChildren()}
+  finally{b.classList.remove('donuyor')}
+}
+
+async function oturumuAc(link){
+  if(!LINK.test(link))return;
+  try{await desk.childProcess.exec(komut('--open "'+link+'"'),{timeout:10000})}
+  catch(e){const h=$('hata');h.textContent=Y.acilamadi+(e&&e.message||e);h.classList.add('var')}
+}
+
+function ikon(){
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  x.fillStyle='#000000';x.beginPath();x.roundRect(0,0,256,256,56);x.fill();
+  [['#ff8a3d',150],['#6aa6ff',118],['#b794ff',96],['#4cc79a',136]].forEach(([r,w],i)=>{const y=50+i*42;x.fillStyle=r;x.beginPath();x.arc(64,y+12,12,0,7);x.fill();x.fillStyle='#e8eaee';x.beginPath();x.roundRect(90,y+4,w,16,8);x.fill()});
+  return c.toDataURL('image/png');
+}
+
+$('liste').addEventListener('click',e=>{const k=e.target.closest('.kart');if(k)oturumuAc(k.dataset.link)});
+$('liste').addEventListener('keydown',e=>{const k=e.target.closest('.kart');if(k&&(e.key==='Enter'||e.key===' ')){e.preventDefault();oturumuAc(k.dataset.link)}});
+$('ara').addEventListener('input',e=>{sorgu=e.target.value;ciz()});
+$('yenile').addEventListener('click',()=>yenile());
+$('ayar').title=$('ayar').ariaLabel=Y.yolBtn;
+$('ayar').addEventListener('click',()=>{const v=prompt(Y.yolSor,betikYolu);if(v&&v.trim()){betikYolu=v.trim().replace(/"/g,'');try{localStorage.setItem('pano-betik',betikYolu)}catch{}yenile()}});
+document.addEventListener('keydown',e=>{
+  const yaziyor=e.target.matches('input,textarea');
+  if(e.key==='/'&&!yaziyor){e.preventDefault();$('ara').focus()}
+  else if((e.key==='r'||e.key==='R')&&!yaziyor&&!e.ctrlKey&&!e.metaKey&&desk?.childProcess){yenile()}
+  else if(e.key==='Escape'){suzgec=null;sorgu='';$('ara').value='';kaydet();ciz();if(yaziyor)e.target.blur()}
+});
+
+(async()=>{
+  desk=await window.claude?.use?.('desktop');
+  if(!desk?.childProcess){
+    const L=$('liste');L.replaceChildren();const k=el('div','kur');
+    const st=await desk?.install?.state?.().catch(()=>'unavailable');
+    if(st==='available'||(st==='installed'&&desk.install.open)){
+      k.append(el('p',null,Y.kurGerek));
+      const b=el('button',null,st==='installed'?Y.uygAc:Y.uygKur);
+      b.onclick=()=>desk.install[st==='installed'?'open':'request']().catch(err=>{k.append(el('p',null,Y.olmadi+err.message))});k.append(b);
+    }else k.append(el('p',null,Y.yalnizMasaustu));
+    L.append(k);return;
+  }
+  desk.app.dock.setIcon(ikon()).catch(()=>{});
+  desk.window.setOptions({width:560,height:860,minWidth:380,minHeight:400,backgroundColor:'#000000'}).catch(()=>{});
+  $('yenile').hidden=false;$('ayar').hidden=false;
+  const izin=await desk.permissions.state('full-access').catch(()=>'unavailable');
+  if(izin==='granted')yenile();
+  else{
+    const L=$('liste');L.replaceChildren();const k=el('div','kur');
+    k.append(el('p',null,Y.izinIste));
+    const b=el('button',null,Y.izinVer);b.onclick=async()=>{try{await desk.permissions.request(['full-access'])}catch{};yenile()};k.append(b);L.append(k);
+  }
+  setInterval(()=>{if(document.visibilityState==='visible')yenile()},30000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')yenile()});
+})();
+}
+</script>
+</body>
+</html>

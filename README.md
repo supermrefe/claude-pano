@@ -1,0 +1,88 @@
+# Pano
+
+A live board of all your Claude Code sessions in the Claude desktop app.
+
+If you run many Code sessions at once, it is easy to lose track of which one is waiting for your answer, which one is still working, and which one is waiting on someone else. Pano puts them in one list, grouped by who has the next move, with each session's latest summary. Click a title to jump to that session.
+
+- **Waiting on me**: the session asked you something, or an approval list is still open
+- **Interrupted**: the last turn was cut short
+- **Working**: a turn is running right now
+- **Waiting on others**: the summary says it is with a reviewer, an editor, a colleague
+- **Quiet / done**: everything else (hidden by default)
+
+It reads the session records the desktop app already keeps on your disk, **read-only**. It calls no model and uses **no tokens**. Nothing leaves your computer.
+
+The interface follows your language: Turkish or English (set `PANO_LANG=tr` or `en` to force one).
+
+## Two ways to use it
+
+### 1. Side pane inside Claude Code (mod)
+
+At the prompt of a Claude Code terminal session:
+
+```
+/plugin install pano --marketplace supermrefe/claude-pano
+```
+
+Answer `y` to add the marketplace, then pick a scope (user scope is first; press Enter).
+
+From a shell:
+
+```
+claude plugin install pano --marketplace supermrefe/claude-pano
+```
+
+In the desktop app, where `/plugin` does not run: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `supermrefe/claude-pano`, then **Add plugin**.
+
+The pane opens at the start of each session and refreshes every 30 seconds. `/pano` opens it again.
+
+### 2. Stand-alone desktop window (Windows)
+
+`app/index.html` is a small page you can install as a Windows app from the Claude desktop app:
+
+1. Clone or download this repository, for example to `%USERPROFILE%\claude-pano`.
+2. In the Claude desktop app, ask Claude: *"Publish `claude-pano/app/index.html` as an artifact and let me install it as a Windows app."*
+3. Install it, open it and allow the permission it asks for (it runs one local script).
+4. If you put the repository somewhere else, click the gear button and give the path to `scripts/pano.mjs`.
+
+Shortcuts: `/` search, `R` refresh, `Esc` clear filters. The counters at the top are filters.
+
+## Requirements
+
+- Claude desktop app with Code sessions
+- Node.js 18 or newer on your `PATH`
+- Windows (tested). macOS and Linux paths are built in but untested.
+
+## Command line
+
+```
+node scripts/pano.mjs          # write the board, print counts
+node scripts/pano.mjs --md     # print it as Markdown (paste into a chat)
+node scripts/pano.mjs --json   # print it as JSON
+```
+
+Files are written to `~/.claude/pano/` (change with `PANO_DIR`). If the app keeps its session records elsewhere, set `PANO_SESSIONS_DIR`.
+
+### Manual tags
+
+Some things the summaries do not say. Put a `pano_etiket.json` in the data folder to pin a session to a group with a note:
+
+```json
+{
+  "local_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx": {
+    "durum": "baskasinda",
+    "not": "sent to the editor on 12 Dec, no reply",
+    "tarih": 1797500000000
+  }
+}
+```
+
+`durum` is one of `bende`, `yarim`, `calisiyor`, `baskasinda`, `sessiz`. `tarih` is a time in milliseconds; once the session moves after it, the tag drops and the live summary takes over again. `"gizle": true` hides a session.
+
+## Caveat
+
+Pano reads files the desktop app writes for itself. Their format is not documented and may change in an update. If the board goes empty after an update, please open an issue.
+
+## Licence
+
+MIT

@@ -1,0 +1,8 @@
+{
+  "name": "pano",
+  "version": "0.2.0",
+  "description": "A live side pane of all your Claude Code desktop sessions: who is waiting on whom, latest summary, one click to open. Reads local session records only; uses no tokens.",
+  "author": { "name": "supermrefe" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}

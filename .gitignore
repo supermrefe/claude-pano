@@ -1,0 +1,6 @@
+pano.json
+pano.md
+pano_etiket.json
+*.tmp
+*.log
+.DS_Store
