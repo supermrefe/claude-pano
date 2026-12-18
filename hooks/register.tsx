@@ -11,12 +11,12 @@ const acikCikti = atom({ plugin: 'pano', key: 'acikCikti' } as const, [] as stri
 const sessizAcik = atom({ plugin: 'pano', key: 'sessizAcik' } as const, false, { shape: 'sessiz-1' })
 
 type Durum = PanoSatir['durum']
-const SIRA: Durum[] = ['bende', 'yarim', 'calisiyor', 'baskasinda', 'sessiz']
+const SIRA: Durum[] = ['bende', 'yarim', 'calisiyor', 'baskasinda', 'yeni', 'sessiz']
 
 const YAZI = {
   tr: {
     bende: 'Bende bekleyen', yarim: 'Yarım kalan', calisiyor: 'Çalışıyor',
-    baskasinda: 'Başkasında bekleyen', sessiz: 'Sessiz / tamamlandı',
+    baskasinda: 'Başkasında bekleyen', yeni: 'Yeni biten', sessiz: 'Sessiz / tamamlandı',
     yenile: 'Yenile', gizle: 'Sessizleri gizle', goster: 'Sessizleri göster',
     sende: 'Sende:', not: 'Not:', hata: 'Okunamadı:', acilmadi: 'Oturum açılamadı',
     ozet: (b: number, c: number) => `${b} bende · ${c} çalışıyor`, acildi: 'Pano açıldı.',
@@ -25,7 +25,7 @@ const YAZI = {
   },
   en: {
     bende: 'Waiting on me', yarim: 'Interrupted', calisiyor: 'Working',
-    baskasinda: 'Waiting on others', sessiz: 'Quiet / done',
+    baskasinda: 'Waiting on others', yeni: 'Just finished', sessiz: 'Quiet / done',
     yenile: 'Refresh', gizle: 'Hide quiet', goster: 'Show quiet',
     sende: 'Your move:', not: 'Note:', hata: 'Could not read:', acilmadi: 'Could not open the session',
     ozet: (b: number, c: number) => `${b} waiting on me · ${c} working`, acildi: 'Pano opened.',
@@ -39,6 +39,7 @@ const RENK: Record<Durum, string> = {
   yarim: '#e5484d',
   calisiyor: '#2f81f7',
   baskasinda: '#a371f7',
+  yeni: '#3fd0c9',
   sessiz: '#3fb68b',
 }
 

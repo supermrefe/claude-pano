@@ -65,7 +65,7 @@ node scripts/pano.mjs --md     # print it as Markdown (paste into a chat)
 node scripts/pano.mjs --json   # print it as JSON
 ```
 
-Files are written to `~/.claude/pano/` (change with `PANO_DIR`). Optional `pano_ayar.json` there: `{ "dil": "tr", "ciktiGun": 3 }` sets the language and how many days of outputs to list. Outputs come from the transcripts in `~/.claude/projects/` (change with `PANO_PROJECTS_DIR`), read incrementally. If the app keeps its session records elsewhere, set `PANO_SESSIONS_DIR`.
+Files are written to `~/.claude/pano/` (change with `PANO_DIR`). Optional `pano_ayar.json` there: `{ "dil": "tr", "ciktiGun": 3, "yeniSaat": 6 }` sets the language, how many days of outputs to list, and for how many hours a finished session stays under **Just finished** before it goes quiet. Outputs come from the transcripts in `~/.claude/projects/` (change with `PANO_PROJECTS_DIR`), read incrementally. If the app keeps its session records elsewhere, set `PANO_SESSIONS_DIR`.
 
 ### Manual tags
 
@@ -81,7 +81,7 @@ Some things the summaries do not say. Put a `pano_etiket.json` in the data folde
 }
 ```
 
-`durum` is one of `bende`, `yarim`, `calisiyor`, `baskasinda`, `sessiz`. `tarih` is a time in milliseconds; once the session moves after it, the tag drops and the live summary takes over again. `"gizle": true` hides a session.
+`durum` is one of `bende`, `yarim`, `calisiyor`, `baskasinda`, `yeni`, `sessiz`. `tarih` is a time in milliseconds; once the session moves after it, the tag drops and the live summary takes over again. `"gizle": true` hides a session.
 
 ## Caveat
 

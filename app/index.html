@@ -21,6 +21,7 @@
   --yarim:#f26b6b;
   --calisiyor:#6aa6ff;
   --baskasinda:#b794ff;
+  --yeni:#3fd0c9;
   --sessiz:#4cc79a;
   --sendeBg:#241509;
 }
@@ -36,7 +37,7 @@ h1{font-size:20px;font-weight:700;margin:0;letter-spacing:-.01em}
 .ib:focus-visible,.chip:focus-visible,.kart:focus-visible,.ara input:focus-visible{outline:2px solid var(--calisiyor);outline-offset:2px}
 .ib.donuyor svg{animation:don .8s linear infinite}
 @keyframes don{to{transform:rotate(360deg)}}
-.cipler{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.cipler{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}
 .chip{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px;display:flex;flex-direction:column;gap:1px;transition:border-color .15s,background .15s}
 .chip:hover{background:var(--hover)}
 .chip b{font-size:20px;font-weight:700;line-height:1.1;color:var(--r)}
@@ -93,7 +94,7 @@ kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-bottom-width
 .otur:hover{text-decoration:underline}
 .mini{display:grid;place-items:center;width:32px;height:32px;border-radius:7px;border:1px solid transparent;background:none;color:var(--dim);cursor:pointer;flex:none}
 .mini:hover{border-color:var(--line);color:var(--ink);background:var(--bg)}
-@media (max-width:420px){.cipler{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){.cipler{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -126,7 +127,7 @@ const VARSAYILAN_YOL='%USERPROFILE%\\claude-pano\\scripts\\pano.mjs';
 let betikYolu=VARSAYILAN_YOL;try{betikYolu=localStorage.getItem('pano-betik')||VARSAYILAN_YOL}catch{}
 const TR=(navigator.language||'').toLowerCase().startsWith('tr');
 const Y=TR?{
-  bende:['Bende bekleyen','Bende'],yarim:['Yarım kalan','Yarım'],calisiyor:['Çalışıyor','Çalışıyor'],baskasinda:['Başkasında bekleyen','Başkasında'],sessiz:['Sessiz / tamamlandı','Sessiz'],
+  bende:['Bende bekleyen','Bende'],yarim:['Yarım kalan','Yarım'],calisiyor:['Çalışıyor','Çalışıyor'],baskasinda:['Başkasında bekleyen','Başkasında'],yeni:['Yeni biten (son 6 saat)','Yeni biten'],sessiz:['Sessiz / tamamlandı','Sessiz'],
   kaldir:'Süzgeci kaldır',goster:' göster',ac:', oturumu aç',guncel:'güncellendi ',sessizGoster:n=>n+' sessiz oturumu göster',
   sonucYok:q=>'"'+q+'" için sonuç yok.',bos:'Bu başlıkta oturum yok.',ipucu:'<kbd>/</kbd> ara · <kbd>R</kbd> yenile · <kbd>Esc</kbd> süzgeçleri temizle',
   okunamadi:'Pano okunamadı: ',acilamadi:'Oturum açılamadı: ',kurGerek:'Pano bilgisayardaki oturum kayıtlarını okur; bunun için uygulama olarak kurulması gerekir.',
@@ -138,7 +139,7 @@ const Y=TR?{
   bugun:'Bugün',dun:'Dün',klasorde:'Klasörde göster',dosyaAcilamadi:'Dosya açılamadı: ',
   nasil:{yazdı:'yazdı',gönderdi:'gönderdi',rapor:'raporda',yayımladı:'yayımladı'}
 }:{
-  bende:['Waiting on me','On me'],yarim:['Interrupted','Interrupted'],calisiyor:['Working','Working'],baskasinda:['Waiting on others','On others'],sessiz:['Quiet / done','Quiet'],
+  bende:['Waiting on me','On me'],yarim:['Interrupted','Interrupted'],calisiyor:['Working','Working'],baskasinda:['Waiting on others','On others'],yeni:['Just finished (last 6 hours)','Just done'],sessiz:['Quiet / done','Quiet'],
   kaldir:'Clear filter',goster:' only',ac:', open session',guncel:'updated ',sessizGoster:n=>'Show '+n+' quiet sessions',
   sonucYok:q=>'No results for "'+q+'".',bos:'No sessions here.',ipucu:'<kbd>/</kbd> search · <kbd>R</kbd> refresh · <kbd>Esc</kbd> clear filters',
   okunamadi:'Could not read the board: ',acilamadi:'Could not open the session: ',kurGerek:'Pano reads the session records on this computer, so it has to be installed as an app.',
@@ -157,10 +158,11 @@ const DURUM={
   yarim:{ad:Y.yarim[0],kisa:Y.yarim[1],ikon:'<path d="M12 3 2 21h20L12 3z"/><path d="M12 10v4M12 17.5v.5"/>'},
   calisiyor:{ad:Y.calisiyor[0],kisa:Y.calisiyor[1],ikon:'<path d="M5 12h14M13 6l6 6-6 6"/>'},
   baskasinda:{ad:Y.baskasinda[0],kisa:Y.baskasinda[1],ikon:'<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"/>'},
+  yeni:{ad:Y.yeni[0],kisa:Y.yeni[1],ikon:'<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'},
   sessiz:{ad:Y.sessiz[0],kisa:Y.sessiz[1],ikon:'<path d="m5 12.5 4.5 4.5L19 7.5"/>'}
 };
-const SIRA=['bende','yarim','calisiyor','baskasinda','sessiz'];
-const CIP=['bende','calisiyor','baskasinda','sessiz'];
+const SIRA=['bende','yarim','calisiyor','baskasinda','yeni','sessiz'];
+const CIP=['bende','calisiyor','baskasinda','yeni','sessiz'];
 const $=id=>document.getElementById(id);
 const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
 const svg=(icerik,boy=14)=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('width',boy);s.setAttribute('height',boy);s.setAttribute('viewBox','0 0 24 24');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','2.2');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('aria-hidden','true');s.innerHTML=icerik;return s};

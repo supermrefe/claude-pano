@@ -21,6 +21,7 @@ const ETIKET = path.join(VERI, 'pano_etiket.json')
 const AYAR = (() => { try { return JSON.parse(fs.readFileSync(path.join(VERI, 'pano_ayar.json'), 'utf8')) } catch { return {} } })()
 const ONBELLEK = path.join(VERI, 'pano_cikti_onbellek.json')
 const CIKTI_GUN = Number(AYAR.ciktiGun) || 3 // how many days of outputs to list
+const YENI_SAAT = Number(AYAR.yeniSaat) || 6 // sessions that finished within this many hours show as "just finished"
 const CIKTI_EN_COK = 150
 
 function kayitKoku() {
@@ -41,13 +42,13 @@ const DIL = dilSec()
 const METIN = {
   tr: {
     bende: 'Bende bekleyen', yarim: 'Yarım kalan', calisiyor: 'Çalışıyor',
-    baskasinda: 'Başkasında bekleyen', sessiz: 'Sessiz / tamamlandı',
+    baskasinda: 'Başkasında bekleyen', yeni: 'Yeni biten', sessiz: 'Sessiz / tamamlandı',
     ozetYok: '(henüz özet yok)', yalnizEn: ' (yalnız İngilizce özet var)',
     onay: 'Onay / karar listesi: ', onayBekliyor: 'Onay bekliyor', sende: 'Sende:', pano: 'Pano', ciktilar: 'Son çıktılar',
   },
   en: {
     bende: 'Waiting on me', yarim: 'Interrupted', calisiyor: 'Working',
-    baskasinda: 'Waiting on others', sessiz: 'Quiet / done',
+    baskasinda: 'Waiting on others', yeni: 'Just finished', sessiz: 'Quiet / done',
     ozetYok: '(no summary yet)', yalnizEn: '',
     onay: 'Approval / decision items: ', onayBekliyor: 'Awaiting approval', sende: 'Your move:', pano: 'Pano', ciktilar: 'Recent outputs',
   },
@@ -121,7 +122,7 @@ function baskasinda(metin) {
   return m ? m[0] : ''
 }
 
-const SIRA = { bende: 0, yarim: 1, calisiyor: 2, baskasinda: 3, sessiz: 4 }
+const SIRA = { bende: 0, yarim: 1, calisiyor: 2, baskasinda: 3, yeni: 4, sessiz: 5 }
 
 function satirYap(o, etiket) {
   const pts = o.postTurnSummary && o.postTurnSummaryFor && o.postTurnSummaryFor === o.lastAssistantUuid ? o.postTurnSummary : null
@@ -342,6 +343,9 @@ export function panoUret() {
     s.arka = n
     if (s.durum === 'sessiz' || s.durum === 'baskasinda') { s.durum = 'calisiyor'; s.sende = '' }
   }
+  // Quiet sessions that finished recently wait under "just finished" before they go quiet.
+  const yeniSinir = Date.now() - YENI_SAAT * 36e5
+  for (const s of satirlar) if (s.durum === 'sessiz' && s.son > yeniSinir && !etiketler[s.id]?.durum) s.durum = 'yeni'
   satirlar.sort((a, b) => SIRA[a.durum] - SIRA[b.durum] || b.son - a.son)
   return { uretildi: Date.now(), dil: DIL, kok: kayitKoku(), satirlar, ciktilar, ciktiGun: CIKTI_GUN }
 }
