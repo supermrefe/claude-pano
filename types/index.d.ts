@@ -10,6 +10,7 @@ export type PanoSatir = {
   ebeveyn: string | null
   uzak?: string | null
   arka?: number
+  elle?: boolean
 }
 export type PanoCikti = {
   tur: 'dosya' | 'kod' | 'artifact'

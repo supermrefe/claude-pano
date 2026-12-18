@@ -165,6 +165,7 @@ function satirYap(o, etiket) {
     not,
     son: o.lastActivityAt || 0,
     ebeveyn: o.spawnedFrom?.sessionId || null,
+    elle: !!etiket?.durum, // a manual tag that is still in force (stale tags were dropped above)
   }
 }
 
@@ -351,7 +352,7 @@ export function panoUret() {
   }
   // Quiet sessions that finished recently wait under "just finished" before they go quiet.
   const yeniSinir = Date.now() - YENI_SAAT * 36e5
-  for (const s of satirlar) if (s.durum === 'sessiz' && s.son > yeniSinir && !etiketler[s.id]?.durum) s.durum = 'yeni'
+  for (const s of satirlar) if (s.durum === 'sessiz' && s.son > yeniSinir && !s.elle) s.durum = 'yeni'
   satirlar.sort((a, b) => SIRA[a.durum] - SIRA[b.durum] || b.son - a.son)
   return { uretildi: Date.now(), dil: DIL, kok: kayitKoku(), satirlar, ciktilar, ciktiGun: CIKTI_GUN }
 }
