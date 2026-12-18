@@ -156,6 +156,8 @@ function satirYap(o, etiket) {
     id: o.sessionId,
     baslik: o.title || '(untitled)',
     link: 'claude://claude.ai/epitaxy/' + o.sessionId,
+    // Remote Control id: opens the same session from a phone (claude.ai/code).
+    uzak: [...(o.bridgeSessionIds || [])].reverse().find(x => /^session_[A-Za-z0-9]+$/.test(x)) || null,
     durum,
     metin,
     sende,

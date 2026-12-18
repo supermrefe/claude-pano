@@ -68,7 +68,7 @@ main{padding:6px 14px 28px}
 .bos{color:var(--dim);text-align:center;padding:40px 10px}
 .iskelet{height:62px;border-radius:10px;background:var(--panel);border:1px solid var(--line);margin-bottom:6px;animation:nefes 1.4s ease-in-out infinite}
 @keyframes nefes{50%{opacity:.5}}
-body.telefon .kart{cursor:default}
+body.telefon .kart:not(.uzak){cursor:default}
 .kur{display:grid;gap:12px;justify-items:start;padding:28px 4px}
 .kur button{font:inherit;font-weight:600;height:40px;padding:0 16px;border-radius:8px;border:0;background:var(--bende);color:#fff;cursor:pointer}
 .ipucu{color:var(--dim);font-size:11.5px;text-align:center;margin-top:16px}
@@ -192,7 +192,7 @@ const ciktiUyar=(c,q)=>[c.ad,c.klasor].join(' ').toLocaleLowerCase().includes(q)
 function kartYap(s,cs=[],q=''){
   const d=s.durum;
   const k=el('div','kart');k.tabIndex=0;k.setAttribute('role','link');k.style.setProperty('--r',renk(d));
-  k.dataset.link=String(s.link||'');k.setAttribute('aria-label',String(s.baslik||'')+', '+DURUM[d].ad+Y.ac);
+  k.dataset.link=String(s.link||'');if(s.uzak)k.classList.add('uzak');k.setAttribute('aria-label',String(s.baslik||'')+', '+DURUM[d].ad+Y.ac);
   const ust=el('div','kb');ust.append(svg(DURUM[d].ikon,14));
   const ad=el('span','ad',String(s.baslik||''));ad.title=String(s.baslik||'');ust.append(ad);
   const eskiMi=(d==='bende'||d==='baskasinda')&&Date.now()-s.son>3*864e5;
@@ -321,7 +321,8 @@ async function yenile(zorla){
 }
 
 async function oturumuAc(link){
-  if(telefon||!LINK.test(link))return;
+  if(telefon){const s=(veri&&veri.satirlar||[]).find(x=>x.link===link);if(s&&/^session_[A-Za-z0-9]+$/.test(s.uzak||''))window.open('https://claude.ai/code/'+s.uzak,'_blank','noopener');return}
+  if(!LINK.test(link))return;
   try{await desk.childProcess.exec(komut('--open "'+link+'"'),{timeout:10000})}
   catch(e){const h=$('hata');h.textContent=Y.acilamadi+(e&&e.message||e);h.classList.add('var')}
 }
