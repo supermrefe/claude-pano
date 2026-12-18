@@ -7,7 +7,7 @@ const PANE = 'pano'
 const ARALIK = 30_000
 
 const veri = atom({ plugin: 'pano', key: 'veri' } as const, { uretildi: 0, satirlar: [] } as Pano, { shape: 'pano-1' })
-const gorunum = atom({ plugin: 'pano', key: 'gorunum' } as const, 'oturum' as 'oturum' | 'cikti', { shape: 'gorunum-1' })
+const acikCikti = atom({ plugin: 'pano', key: 'acikCikti' } as const, [] as string[], { shape: 'acikcikti-1' })
 const sessizAcik = atom({ plugin: 'pano', key: 'sessizAcik' } as const, false, { shape: 'sessiz-1' })
 
 type Durum = PanoSatir['durum']
@@ -20,7 +20,7 @@ const YAZI = {
     yenile: 'Yenile', gizle: 'Sessizleri gizle', goster: 'Sessizleri göster',
     sende: 'Sende:', not: 'Not:', hata: 'Okunamadı:', acilmadi: 'Oturum açılamadı',
     ozet: (b: number, c: number) => `${b} bende · ${c} çalışıyor`, acildi: 'Pano açıldı.',
-    oturumlar: 'Oturumlar', ciktilar: 'Çıktılar', ciktiYok: 'Son günlerde çıktı yok.', klasorde: 'klasörde', dosyaAcilmadi: 'Dosya açılamadı',
+    ciktilar: 'Çıktılar', arsiv: 'Arşivlenen oturumların çıktıları', klasorde: 'klasörde', dosyaAcilmadi: 'Dosya açılamadı',
   },
   en: {
     bende: 'Waiting on me', yarim: 'Interrupted', calisiyor: 'Working',
@@ -28,7 +28,7 @@ const YAZI = {
     yenile: 'Refresh', gizle: 'Hide quiet', goster: 'Show quiet',
     sende: 'Your move:', not: 'Note:', hata: 'Could not read:', acilmadi: 'Could not open the session',
     ozet: (b: number, c: number) => `${b} waiting on me · ${c} working`, acildi: 'Pano opened.',
-    oturumlar: 'Sessions', ciktilar: 'Outputs', ciktiYok: 'No recent outputs.', klasorde: 'folder', dosyaAcilmadi: 'Could not open the file',
+    ciktilar: 'Outputs', arsiv: 'Outputs of archived sessions', klasorde: 'folder', dosyaAcilmadi: 'Could not open the file',
   },
 }
 
@@ -109,10 +109,52 @@ export const register: Register = on => {
     const { Box, Text, Button } = $.ui.resolve(e)
     const p = await read($, veri)
     const acik = await read($, sessizAcik)
-    const gor = await read($, gorunum)
+    const acikC = await read($, acikCikti)
     const y = YAZI[p.dil === 'tr' ? 'tr' : 'en']
     const say = (d: Durum) => p.satirlar.filter(s => s.durum === d).length
-    const ciktilar = (p.ciktilar ?? []).filter(c => c.tur !== 'kod').slice(0, 40)
+    const cMap = new Map<string, PanoCikti[]>()
+    for (const c of p.ciktilar ?? []) {
+      const v = cMap.get(c.oturumLink) ?? []
+      v.push(c)
+      cMap.set(c.oturumLink, v)
+    }
+    for (const v of cMap.values()) v.sort((x, z) => Number(x.tur === 'kod') - Number(z.tur === 'kod') || z.zaman - x.zaman)
+    const varOlan = new Set(p.satirlar.map(s => s.link))
+    const arsiv = [...cMap].filter(([l]) => !varOlan.has(l))
+
+    const ciktiListesi = (link: string, cs: PanoCikti[]) => {
+      const acikMi = acikC.includes(link)
+      return (
+        <Box key={'cl-' + link} flexDirection="column">
+          <Button
+            key={'ct-' + link}
+            plain
+            onPress={() => update($, acikCikti, v => (v.includes(link) ? v.filter(x => x !== link) : [...v, link].slice(-60)))}
+          >
+            <Text dimColor>
+              {acikMi ? '▾' : '▸'} {y.ciktilar} · {cs.length}
+            </Text>
+          </Button>
+          {acikMi
+            ? cs.map(c => (
+                <Box key={'c-' + c.yol} flexDirection="row" gap={1} paddingLeft={2}>
+                  <Button key={'ca-' + c.yol} plain onPress={() => dosyaAc($, c, false, y)}>
+                    <Text color={c.tur === 'artifact' ? '#6aa6ff' : c.tur === 'kod' ? undefined : '#ff8a3d'} dimColor={c.tur === 'kod'} underline>
+                      {c.ad}
+                    </Text>
+                  </Button>
+                  <Text dimColor>{saat(c.zaman)}</Text>
+                  {c.tur !== 'artifact' ? (
+                    <Button key={'ck-' + c.yol} plain onPress={() => dosyaAc($, c, true, y)}>
+                      <Text dimColor underline>{y.klasorde}</Text>
+                    </Button>
+                  ) : null}
+                </Box>
+              ))
+            : null}
+        </Box>
+      )
+    }
 
     return (
       <Box flexDirection="column" gap={1}>
@@ -123,46 +165,12 @@ export const register: Register = on => {
           <Button key="yenile" onPress={() => yenile($)}>
             {y.yenile}
           </Button>
-          <Button key="gorunum" onPress={() => update($, gorunum, v => (v === 'cikti' ? 'oturum' : 'cikti'))}>
-            {gor === 'cikti' ? y.oturumlar : `${y.ciktilar} (${ciktilar.length})`}
+          <Button key="sessiz" onPress={() => update($, sessizAcik, v => !v)}>
+            {acik ? y.gizle : `${y.goster} (${say('sessiz')})`}
           </Button>
-          {gor === 'oturum' ? (
-            <Button key="sessiz" onPress={() => update($, sessizAcik, v => !v)}>
-              {acik ? y.gizle : `${y.goster} (${say('sessiz')})`}
-            </Button>
-          ) : null}
         </Box>
         {p.hata ? <Text color="red">{y.hata} {p.hata}</Text> : null}
-        {gor === 'cikti' ? (
-          ciktilar.length ? (
-            <Box key="ciktilar" flexDirection="column">
-              {ciktilar.map(c => (
-                <Box key={'c-' + c.yol} flexDirection="column" paddingLeft={1}>
-                  <Box flexDirection="row" gap={1}>
-                    <Button key={'ca-' + c.yol} plain onPress={() => dosyaAc($, c, false, y)}>
-                      <Text color={c.tur === 'artifact' ? '#6aa6ff' : '#ff8a3d'} weight="bold" underline>
-                        {c.ad}
-                      </Text>
-                    </Button>
-                    {c.tur !== 'artifact' ? (
-                      <Button key={'ck-' + c.yol} plain onPress={() => dosyaAc($, c, true, y)}>
-                        <Text dimColor underline>{y.klasorde}</Text>
-                      </Button>
-                    ) : null}
-                  </Box>
-                  <Button key={'co-' + c.yol} plain onPress={() => oturumuAc($, c.oturumLink, y)}>
-                    <Text dimColor>
-                      {c.oturumBaslik} · {saat(c.zaman)}
-                    </Text>
-                  </Button>
-                </Box>
-              ))}
-            </Box>
-          ) : (
-            <Text dimColor>{y.ciktiYok}</Text>
-          )
-        ) : null}
-        {gor === 'cikti' ? null : SIRA.filter(d => d !== 'sessiz' || acik).map(d => {
+        {SIRA.filter(d => d !== 'sessiz' || acik).map(d => {
           const grup = p.satirlar.filter(s => s.durum === d)
           if (!grup.length) return null
           return (
@@ -170,22 +178,43 @@ export const register: Register = on => {
               <Text bold>
                 {y[d]} ({grup.length})
               </Text>
-              {grup.map(s => (
-                <Box key={s.id} flexDirection="column" paddingLeft={1}>
-                  <Button key={'ac-' + s.id} plain onPress={() => oturumuAc($, s.link, y)}>
-                    <Text color={RENK[d]} weight="bold" underline>
-                      {s.baslik}
-                    </Text>
-                    <Text dimColor> · {saat(s.son)}</Text>
-                  </Button>
-                  <Text>{s.metin}</Text>
-                  {s.sende ? <Text color="yellow">{y.sende} {s.sende}</Text> : null}
-                  {s.not ? <Text dimColor>{y.not} {s.not}</Text> : null}
-                </Box>
-              ))}
+              {grup.map(s => {
+                const cs = cMap.get(s.link) ?? []
+                return (
+                  <Box key={s.id} flexDirection="column" paddingLeft={1}>
+                    <Button key={'ac-' + s.id} plain onPress={() => oturumuAc($, s.link, y)}>
+                      <Text color={RENK[d]} weight="bold" underline>
+                        {s.baslik}
+                      </Text>
+                      <Text dimColor> · {saat(s.son)}</Text>
+                    </Button>
+                    <Text>{s.metin}</Text>
+                    {s.sende ? <Text color="yellow">{y.sende} {s.sende}</Text> : null}
+                    {s.not ? <Text dimColor>{y.not} {s.not}</Text> : null}
+                    {cs.length ? ciktiListesi(s.link, cs) : null}
+                  </Box>
+                )
+              })}
             </Box>
           )
         })}
+        {acik && arsiv.length ? (
+          <Box key="arsiv" flexDirection="column">
+            <Text bold>
+              {y.arsiv} ({arsiv.length})
+            </Text>
+            {arsiv.map(([link, cs]) => (
+              <Box key={'ar-' + link} flexDirection="column" paddingLeft={1}>
+                <Button key={'aa-' + link} plain onPress={() => oturumuAc($, link, y)}>
+                  <Text dimColor weight="bold" underline>
+                    {cs[0].oturumBaslik}
+                  </Text>
+                </Button>
+                {ciktiListesi(link, cs)}
+              </Box>
+            ))}
+          </Box>
+        ) : null}
       </Box>
     )
   })

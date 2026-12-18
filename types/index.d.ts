@@ -32,6 +32,6 @@ export type Pano = {
 
 declare module 'claude-code' {
   interface PluginState {
-    pano: { veri: Shaped<Pano>; sessizAcik: Shaped<boolean>; gorunum: Shaped<'oturum' | 'cikti'> }
+    pano: { veri: Shaped<Pano>; sessizAcik: Shaped<boolean>; acikCikti: Shaped<string[]> }
   }
 }

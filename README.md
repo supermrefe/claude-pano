@@ -10,7 +10,7 @@ If you run many Code sessions at once, it is easy to lose track of which one is 
 - **Waiting on others**: the summary says it is with a reviewer, an editor, a colleague
 - **Quiet / done**: everything else (hidden by default)
 
-A second tab, **Outputs**, lists the files your sessions wrote or sent you in the last 3 days, the pages they published and the files linked in their last reports, newest first and grouped by day. Click a file to open it, the folder button to show it in Explorer, the session name to jump back. Scripts and programs are only shown in their folder, never run. Code files are hidden behind the **Code** filter.
+Under each session, a collapsible **Outputs · N** row lists what that session wrote or sent you in the last 3 days, the pages it published and the files linked in its last report, code files last. Click a file to open it, the folder button to show it in Explorer. Scripts and programs are only shown in their folder, never run. Searching also matches file names and opens the matching rows. Outputs of sessions you have since archived sit in their own closed group at the bottom.
 
 It reads the session records the desktop app already keeps on your disk, **read-only**. It calls no model and uses **no tokens**. Nothing leaves your computer.
 
