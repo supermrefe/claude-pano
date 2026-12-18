@@ -47,6 +47,8 @@ The pane opens at the start of each session and refreshes every 30 seconds. `/pa
 3. Install it, open it and allow the permission it asks for (it runs one local script).
 4. If you put the repository somewhere else, click the gear button and give the path to `scripts/pano.mjs`.
 
+**On your phone.** Ask Claude to also declare the `db` and `room` capabilities on the artifact. The window on your computer then keeps a trimmed copy of the board (titles, status lines, file names; no file contents) in the artifact's own database. Open the same artifact link on your phone: the refresh button asks the computer to refresh right away, and tapping a session opens it through Remote Control. No model calls, no tokens. The computer window has to be open (minimized is fine).
+
 Shortcuts: `/` search, `R` refresh, `Esc` clear filters. The counters at the top are filters.
 
 ## Requirements
