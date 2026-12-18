@@ -9,10 +9,29 @@ export type PanoSatir = {
   son: number
   ebeveyn: string | null
 }
-export type Pano = { uretildi: number; dil?: "tr" | "en"; satirlar: PanoSatir[]; hata?: string }
+export type PanoCikti = {
+  tur: 'dosya' | 'kod' | 'artifact'
+  ad: string
+  yol: string
+  klasor: string
+  zaman: number
+  nasil: string
+  boyut?: number
+  oturum: string
+  oturumBaslik: string
+  oturumLink: string
+}
+export type Pano = {
+  uretildi: number
+  dil?: 'tr' | 'en'
+  satirlar: PanoSatir[]
+  ciktilar?: PanoCikti[]
+  ciktiGun?: number
+  hata?: string
+}
 
 declare module 'claude-code' {
   interface PluginState {
-    pano: { veri: Shaped<Pano>; sessizAcik: Shaped<boolean> }
+    pano: { veri: Shaped<Pano>; sessizAcik: Shaped<boolean>; gorunum: Shaped<'oturum' | 'cikti'> }
   }
 }

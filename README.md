@@ -10,6 +10,8 @@ If you run many Code sessions at once, it is easy to lose track of which one is 
 - **Waiting on others**: the summary says it is with a reviewer, an editor, a colleague
 - **Quiet / done**: everything else (hidden by default)
 
+A second tab, **Outputs**, lists the files your sessions wrote or sent you in the last 3 days, the pages they published and the files linked in their last reports, newest first and grouped by day. Click a file to open it, the folder button to show it in Explorer, the session name to jump back. Scripts and programs are only shown in their folder, never run. Code files are hidden behind the **Code** filter.
+
 It reads the session records the desktop app already keeps on your disk, **read-only**. It calls no model and uses **no tokens**. Nothing leaves your computer.
 
 The interface follows your language: Turkish or English (set `PANO_LANG=tr` or `en` to force one).
@@ -45,7 +47,7 @@ The pane opens at the start of each session and refreshes every 30 seconds. `/pa
 3. Install it, open it and allow the permission it asks for (it runs one local script).
 4. If you put the repository somewhere else, click the gear button and give the path to `scripts/pano.mjs`.
 
-Shortcuts: `/` search, `R` refresh, `Esc` clear filters. The counters at the top are filters.
+Shortcuts: `/` search, `R` refresh, `Esc` clear filters, `1` / `2` switch tabs. The counters at the top are filters.
 
 ## Requirements
 
@@ -61,7 +63,7 @@ node scripts/pano.mjs --md     # print it as Markdown (paste into a chat)
 node scripts/pano.mjs --json   # print it as JSON
 ```
 
-Files are written to `~/.claude/pano/` (change with `PANO_DIR`). If the app keeps its session records elsewhere, set `PANO_SESSIONS_DIR`.
+Files are written to `~/.claude/pano/` (change with `PANO_DIR`). Optional `pano_ayar.json` there: `{ "dil": "tr", "ciktiGun": 3 }` sets the language and how many days of outputs to list. Outputs come from the transcripts in `~/.claude/projects/` (change with `PANO_PROJECTS_DIR`), read incrementally. If the app keeps its session records elsewhere, set `PANO_SESSIONS_DIR`.
 
 ### Manual tags
 

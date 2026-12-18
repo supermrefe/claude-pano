@@ -9,6 +9,8 @@
 //
 // Environment: PANO_DIR (data folder, default ~/.claude/pano), PANO_LANG (tr | en),
 // PANO_SESSIONS_DIR (where the app keeps its session records, if not the default).
+// Optional pano_ayar.json in the data folder: { "dil": "tr" | "en", "ciktiGun": 3 }
+//   node pano.mjs --open-file <path>   open a listed output file (--reveal <path> shows it in its folder)
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -16,6 +18,10 @@ import { execFile } from 'node:child_process'
 
 const VERI = process.env.PANO_DIR || path.join(os.homedir(), '.claude', 'pano')
 const ETIKET = path.join(VERI, 'pano_etiket.json')
+const AYAR = (() => { try { return JSON.parse(fs.readFileSync(path.join(VERI, 'pano_ayar.json'), 'utf8')) } catch { return {} } })()
+const ONBELLEK = path.join(VERI, 'pano_cikti_onbellek.json')
+const CIKTI_GUN = Number(AYAR.ciktiGun) || 3 // how many days of outputs to list
+const CIKTI_EN_COK = 150
 
 function kayitKoku() {
   if (process.env.PANO_SESSIONS_DIR) return process.env.PANO_SESSIONS_DIR
@@ -27,7 +33,7 @@ function kayitKoku() {
 }
 
 function dilSec() {
-  const d = (process.env.PANO_LANG || Intl.DateTimeFormat().resolvedOptions().locale || 'en').slice(0, 2).toLowerCase()
+  const d = (process.env.PANO_LANG || AYAR.dil || Intl.DateTimeFormat().resolvedOptions().locale || 'en').slice(0, 2).toLowerCase()
   return d === 'tr' ? 'tr' : 'en'
 }
 const DIL = dilSec()
@@ -37,13 +43,13 @@ const METIN = {
     bende: 'Bende bekleyen', yarim: 'Yarım kalan', calisiyor: 'Çalışıyor',
     baskasinda: 'Başkasında bekleyen', sessiz: 'Sessiz / tamamlandı',
     ozetYok: '(henüz özet yok)', yalnizEn: ' (yalnız İngilizce özet var)',
-    onay: 'Onay / karar listesi: ', onayBekliyor: 'Onay bekliyor', sende: 'Sende:', pano: 'Pano',
+    onay: 'Onay / karar listesi: ', onayBekliyor: 'Onay bekliyor', sende: 'Sende:', pano: 'Pano', ciktilar: 'Son çıktılar',
   },
   en: {
     bende: 'Waiting on me', yarim: 'Interrupted', calisiyor: 'Working',
     baskasinda: 'Waiting on others', sessiz: 'Quiet / done',
     ozetYok: '(no summary yet)', yalnizEn: '',
-    onay: 'Approval / decision items: ', onayBekliyor: 'Awaiting approval', sende: 'Your move:', pano: 'Pano',
+    onay: 'Approval / decision items: ', onayBekliyor: 'Awaiting approval', sende: 'Your move:', pano: 'Pano', ciktilar: 'Recent outputs',
   },
 }[DIL]
 
@@ -159,14 +165,144 @@ function satirYap(o, etiket) {
   }
 }
 
+// ---------- Recent outputs ----------
+// Files a session wrote (Write), sent to you (SendUserFile) or linked in its last report,
+// plus the artifacts it published. Transcripts are read incrementally (byte offsets cached).
+
+function projeKoku() {
+  return process.env.PANO_PROJECTS_DIR || path.join(os.homedir(), '.claude', 'projects')
+}
+
+function transkriptHaritasi() {
+  const harita = new Map()
+  const kok = projeKoku()
+  if (!fs.existsSync(kok)) return harita
+  for (const d of fs.readdirSync(kok)) {
+    const pd = path.join(kok, d)
+    let ic
+    try { ic = fs.readdirSync(pd) } catch { continue }
+    for (const f of ic) if (f.endsWith('.jsonl')) harita.set(f.slice(0, -6), path.join(pd, f))
+  }
+  return harita
+}
+
+const ATLA = /[\\/](AppData[\\/]Local[\\/]Temp|node_modules|\.git|\.claude[\\/]projects|scratchpad)[\\/]/i
+const UZANTI = /\.(docx?|pptx?|xlsx?|csv|pdf|md|txt|html?|png|jpe?g|gif|svg|webp|mp4|mov|mp3|wav|m4a|srt|zip|json|ya?ml|py|r|mjs|js|ts|tsx|css|tex|bib|ris|apk|epub)$/i
+
+const KOD = /\.(py|r|mjs|js|ts|tsx|css|json|ya?ml)$/i
+
+function yolTemiz(p) {
+  if (typeof p !== 'string' || p.length > 400) return ''
+  let y = p.trim().replace(/^file:\/\/\/?/, '')
+  if (/^\/[a-z]\//i.test(y)) y = y[1] + ':' + y.slice(2) // /c/Users → C:/Users
+  y = path.normalize(y)
+  return path.isAbsolute(y) ? y : ''
+}
+
+function transkriptOku(dosya, onceki) {
+  let boy
+  try { boy = fs.statSync(dosya).size } catch { return onceki }
+  const kayit = onceki && onceki.boy <= boy ? onceki : { boy: 0, ofset: 0, ogeler: [] }
+  if (kayit.ofset >= boy) return kayit
+  const fd = fs.openSync(dosya, 'r')
+  try {
+    const buf = Buffer.alloc(boy - kayit.ofset)
+    fs.readSync(fd, buf, 0, buf.length, kayit.ofset)
+    const son = buf.lastIndexOf(10)
+    if (son < 0) return kayit
+    const metin = buf.subarray(0, son + 1).toString('utf8')
+    for (const satir of metin.split('\n')) {
+      if (!satir.includes('"tool_use"')) continue
+      let o
+      try { o = JSON.parse(satir) } catch { continue }
+      const icerik = o?.message?.content
+      if (!Array.isArray(icerik)) continue
+      const zaman = Date.parse(o.timestamp) || 0
+      for (const c of icerik) {
+        if (c?.type !== 'tool_use' || !c.input) continue
+        const ekle = (p, nasil) => { const y = yolTemiz(p); if (y) kayit.ogeler.push({ yol: y, zaman, nasil }) }
+        if (c.name === 'Write' || c.name === 'NotebookEdit') ekle(c.input.file_path || c.input.notebook_path, 'yazdı')
+        else if (c.name === 'SendUserFile' && Array.isArray(c.input.files)) for (const p of c.input.files) ekle(p, 'gönderdi')
+      }
+    }
+    kayit.ofset += son + 1
+    kayit.boy = boy
+    if (kayit.ogeler.length > 400) kayit.ogeler = kayit.ogeler.slice(-400)
+  } finally { fs.closeSync(fd) }
+  return kayit
+}
+
+// Paths linked in the last report: [name](C:\...\x.docx), [name](relative.md), or bare C:\...\x.pdf
+function rapordakiYollar(o) {
+  const metin = [o.lastTurnReport, o.turnWrapUp?.description].filter(Boolean).join(' ')
+  if (!metin) return []
+  const out = new Set()
+  for (const m of metin.matchAll(/\]\(([^)\s]+)\)/g)) {
+    let y = decodeURIComponent(m[1].replace(/:\d+$/, ''))
+    if (/^[a-z]+:\/\//i.test(y) && !/^file:/i.test(y)) continue
+    if (!path.isAbsolute(y.replace(/^file:\/\/\/?/, '')) && o.cwd) y = path.join(o.cwd, y)
+    const t = yolTemiz(y)
+    if (t) out.add(t)
+  }
+  for (const m of metin.matchAll(/[A-Za-z]:\\[^\s"'`<>|*?]+?\.[A-Za-z0-9]{1,5}(?=[\s"'`)\],;]|$)/g)) {
+    const t = yolTemiz(m[0])
+    if (t) out.add(t)
+  }
+  return [...out]
+}
+
+function ciktilarUret(kayitlar) {
+  const sinir = Date.now() - CIKTI_GUN * 864e5
+  const onbellek = okuJson(ONBELLEK, {})
+  const yeniOnbellek = {}
+  const harita = transkriptHaritasi()
+  const bulunan = new Map()
+  const ekle = (oge) => {
+    const eski = bulunan.get(oge.anahtar)
+    if (!eski || eski.zaman < oge.zaman) bulunan.set(oge.anahtar, oge)
+  }
+  for (const o of kayitlar) {
+    if ((o.lastActivityAt || 0) < sinir) continue
+    const oturum = { id: o.sessionId, baslik: o.title || '(untitled)', link: 'claude://claude.ai/epitaxy/' + o.sessionId }
+    for (const a of o.publishedArtifacts || []) {
+      if (!a?.url || !/^https:\/\/claude\.ai\//.test(a.url) || (a.updatedAt || 0) < sinir) continue
+      ekle({ anahtar: a.url, tur: 'artifact', ad: a.title || 'Artifact', yol: a.url, klasor: '', zaman: a.updatedAt, nasil: 'yayımladı', ...oturumAlan(oturum) })
+    }
+    const ogeler = []
+    for (const cli of new Set([o.cliSessionId, o.lastAssistantCliSessionId].filter(Boolean))) {
+      const dosya = harita.get(cli)
+      if (!dosya) continue
+      const k = transkriptOku(dosya, onbellek[dosya])
+      yeniOnbellek[dosya] = k
+      ogeler.push(...k.ogeler)
+    }
+    for (const y of rapordakiYollar(o)) ogeler.push({ yol: y, zaman: 0, nasil: 'rapor' })
+    for (const g of ogeler) {
+      if (ATLA.test(g.yol) || !UZANTI.test(g.yol)) continue
+      let st
+      try { st = fs.statSync(g.yol) } catch { continue }
+      if (!st.isFile()) continue
+      const zaman = Math.max(g.zaman || 0, g.nasil === 'rapor' ? st.mtimeMs : 0)
+      if (zaman < sinir) continue
+      ekle({ anahtar: g.yol.toLowerCase(), tur: KOD.test(g.yol) ? 'kod' : 'dosya', ad: path.basename(g.yol), yol: g.yol, klasor: path.dirname(g.yol), zaman, nasil: g.nasil, boyut: st.size, ...oturumAlan(oturum) })
+    }
+  }
+  try { fs.mkdirSync(VERI, { recursive: true }); yazAtomik(ONBELLEK, JSON.stringify(yeniOnbellek)) } catch {}
+  return [...bulunan.values()].map(({ anahtar, ...g }) => g).sort((a, b) => b.zaman - a.zaman).slice(0, CIKTI_EN_COK)
+}
+function oturumAlan(o) { return { oturum: o.id, oturumBaslik: o.baslik, oturumLink: o.link } }
+
 export function panoUret() {
   const etiketler = okuJson(ETIKET, {})
   const satirlar = []
+  const hepsi = []
   for (const k of kayitKlasorleri()) {
     for (const f of fs.readdirSync(k)) {
       if (!f.startsWith('local_') || !f.endsWith('.json')) continue
       const o = okuJson(path.join(k, f), null)
-      if (!o || o.isArchived || !o.sessionId) continue
+      if (!o || !o.sessionId) continue
+      if (!(o.scheduledTaskId && !o.completedTurns)) hepsi.push(o)
+      if (o.isArchived) continue
       if (o.scheduledTaskId && !o.completedTurns) continue
       const et = etiketler[o.sessionId]
       if (et?.gizle) continue
@@ -174,7 +310,9 @@ export function panoUret() {
     }
   }
   satirlar.sort((a, b) => SIRA[a.durum] - SIRA[b.durum] || b.son - a.son)
-  return { uretildi: Date.now(), dil: DIL, kok: kayitKoku(), satirlar }
+  let ciktilar = []
+  try { ciktilar = ciktilarUret(hepsi) } catch (e) { ciktilar = [] }
+  return { uretildi: Date.now(), dil: DIL, kok: kayitKoku(), satirlar, ciktilar, ciktiGun: CIKTI_GUN }
 }
 
 function saat(ms) {
@@ -199,6 +337,13 @@ export function mdYap(p) {
     }
     out.push('')
   }
+  if (p.ciktilar?.length) {
+    out.push(`**${METIN.ciktilar}** (${p.ciktilar.length})`)
+    for (const c of p.ciktilar.slice(0, 40)) {
+      const hedef = c.tur === 'artifact' ? c.yol : 'file:///' + c.yol.replace(/\\/g, '/').replace(/ /g, '%20')
+      out.push(`- [${c.ad}](${hedef}) · ${c.oturumBaslik} · ${saat(c.zaman)}`)
+    }
+  }
   return out.join('\n')
 }
 
@@ -208,12 +353,28 @@ function yazAtomik(p, icerik) {
   fs.renameSync(gecici, p)
 }
 
-const LINK = /^claude:\/\/claude\.ai\/epitaxy\/local_[0-9a-f-]+$/
+const LINK = /^(claude:\/\/claude\.ai\/epitaxy\/local_[0-9a-f-]+|https:\/\/claude\.ai\/artifact\/[A-Za-z0-9_-]+)$/
 function oturumuAc(link) {
-  if (!LINK.test(link || '')) { console.error('not a session link'); process.exit(2) }
+  if (!LINK.test(link || '')) { console.error('not a session or artifact link'); process.exit(2) }
   const [komut, arg] =
     process.platform === 'win32' ? ['explorer.exe', [link]] :
     process.platform === 'darwin' ? ['open', [link]] : ['xdg-open', [link]]
+  execFile(komut, arg, () => process.exit(0))
+}
+
+// Opens only a file the board lists; programs and scripts are shown in their folder instead of run.
+const CALISIR = /\.(exe|bat|cmd|com|ps1|psm1|vbs|vbe|js|jse|mjs|cjs|wsf|wsh|msi|msp|lnk|scr|hta|cpl|jar|py|pyw|sh|reg|url|appref-ms)$/i
+function dosyayiAc(p, goster) {
+  const y = yolTemiz(p)
+  const liste = okuJson(path.join(VERI, 'pano.json'), {}).ciktilar || []
+  if (!y || !liste.some(c => c.tur !== 'artifact' && c.yol.toLowerCase() === y.toLowerCase()) || !fs.existsSync(y)) {
+    console.error('not a listed output'); process.exit(2)
+  }
+  const klasorde = goster || CALISIR.test(y)
+  let komut, arg
+  if (process.platform === 'win32') [komut, arg] = ['explorer.exe', klasorde ? ['/select,' + y] : [y]]
+  else if (process.platform === 'darwin') [komut, arg] = ['open', klasorde ? ['-R', y] : [y]]
+  else [komut, arg] = ['xdg-open', [klasorde ? path.dirname(y) : y]]
   execFile(komut, arg, () => process.exit(0))
 }
 
@@ -221,7 +382,10 @@ const buDosya = path.resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Z
 const calistirildi = process.argv[1] && path.resolve(process.argv[1]) === buDosya
 if (calistirildi) {
   const i = process.argv.indexOf('--open')
+  const j = process.argv.indexOf('--open-file'), k = process.argv.indexOf('--reveal')
   if (i > 0) oturumuAc(process.argv[i + 1])
+  else if (j > 0) dosyayiAc(process.argv[j + 1], false)
+  else if (k > 0) dosyayiAc(process.argv[k + 1], true)
   else {
     const p = panoUret()
     const md = mdYap(p)

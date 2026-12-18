@@ -1,12 +1,13 @@
 import { atom, read, update } from 'claude-code'
 import type { Register, EngineInterface } from 'claude-code'
 
-import type { Pano, PanoSatir } from '../types'
+import type { Pano, PanoSatir, PanoCikti } from '../types'
 
 const PANE = 'pano'
 const ARALIK = 30_000
 
 const veri = atom({ plugin: 'pano', key: 'veri' } as const, { uretildi: 0, satirlar: [] } as Pano, { shape: 'pano-1' })
+const gorunum = atom({ plugin: 'pano', key: 'gorunum' } as const, 'oturum' as 'oturum' | 'cikti', { shape: 'gorunum-1' })
 const sessizAcik = atom({ plugin: 'pano', key: 'sessizAcik' } as const, false, { shape: 'sessiz-1' })
 
 type Durum = PanoSatir['durum']
@@ -19,6 +20,7 @@ const YAZI = {
     yenile: 'Yenile', gizle: 'Sessizleri gizle', goster: 'Sessizleri göster',
     sende: 'Sende:', not: 'Not:', hata: 'Okunamadı:', acilmadi: 'Oturum açılamadı',
     ozet: (b: number, c: number) => `${b} bende · ${c} çalışıyor`, acildi: 'Pano açıldı.',
+    oturumlar: 'Oturumlar', ciktilar: 'Çıktılar', ciktiYok: 'Son günlerde çıktı yok.', klasorde: 'klasörde', dosyaAcilmadi: 'Dosya açılamadı',
   },
   en: {
     bende: 'Waiting on me', yarim: 'Interrupted', calisiyor: 'Working',
@@ -26,6 +28,7 @@ const YAZI = {
     yenile: 'Refresh', gizle: 'Hide quiet', goster: 'Show quiet',
     sende: 'Your move:', not: 'Note:', hata: 'Could not read:', acilmadi: 'Could not open the session',
     ozet: (b: number, c: number) => `${b} waiting on me · ${c} working`, acildi: 'Pano opened.',
+    oturumlar: 'Sessions', ciktilar: 'Outputs', ciktiYok: 'No recent outputs.', klasorde: 'folder', dosyaAcilmadi: 'Could not open the file',
   },
 }
 
@@ -69,6 +72,16 @@ async function oturumuAc($: EngineInterface, link: string, y: (typeof YAZI)['tr'
   }
 }
 
+async function dosyaAc($: EngineInterface, c: PanoCikti, klasorde: boolean, y: (typeof YAZI)['tr']): Promise<void> {
+  try {
+    const arg = c.tur === 'artifact' ? ['--open', c.yol] : [klasorde ? '--reveal' : '--open-file', c.yol]
+    const r = await $.process.run(['node', betik($), ...arg], { timeoutMs: 10_000 })
+    if (r.exitCode !== 0) throw new Error(r.stderr)
+  } catch {
+    $.ui.toast(y.dosyaAcilmadi)
+  }
+}
+
 async function ac($: EngineInterface) {
   return $.ui.open({ id: PANE, title: 'Pano' })
 }
@@ -96,8 +109,10 @@ export const register: Register = on => {
     const { Box, Text, Button } = $.ui.resolve(e)
     const p = await read($, veri)
     const acik = await read($, sessizAcik)
+    const gor = await read($, gorunum)
     const y = YAZI[p.dil === 'tr' ? 'tr' : 'en']
     const say = (d: Durum) => p.satirlar.filter(s => s.durum === d).length
+    const ciktilar = (p.ciktilar ?? []).filter(c => c.tur !== 'kod').slice(0, 40)
 
     return (
       <Box flexDirection="column" gap={1}>
@@ -108,12 +123,46 @@ export const register: Register = on => {
           <Button key="yenile" onPress={() => yenile($)}>
             {y.yenile}
           </Button>
-          <Button key="sessiz" onPress={() => update($, sessizAcik, v => !v)}>
-            {acik ? y.gizle : `${y.goster} (${say('sessiz')})`}
+          <Button key="gorunum" onPress={() => update($, gorunum, v => (v === 'cikti' ? 'oturum' : 'cikti'))}>
+            {gor === 'cikti' ? y.oturumlar : `${y.ciktilar} (${ciktilar.length})`}
           </Button>
+          {gor === 'oturum' ? (
+            <Button key="sessiz" onPress={() => update($, sessizAcik, v => !v)}>
+              {acik ? y.gizle : `${y.goster} (${say('sessiz')})`}
+            </Button>
+          ) : null}
         </Box>
         {p.hata ? <Text color="red">{y.hata} {p.hata}</Text> : null}
-        {SIRA.filter(d => d !== 'sessiz' || acik).map(d => {
+        {gor === 'cikti' ? (
+          ciktilar.length ? (
+            <Box key="ciktilar" flexDirection="column">
+              {ciktilar.map(c => (
+                <Box key={'c-' + c.yol} flexDirection="column" paddingLeft={1}>
+                  <Box flexDirection="row" gap={1}>
+                    <Button key={'ca-' + c.yol} plain onPress={() => dosyaAc($, c, false, y)}>
+                      <Text color={c.tur === 'artifact' ? '#6aa6ff' : '#ff8a3d'} weight="bold" underline>
+                        {c.ad}
+                      </Text>
+                    </Button>
+                    {c.tur !== 'artifact' ? (
+                      <Button key={'ck-' + c.yol} plain onPress={() => dosyaAc($, c, true, y)}>
+                        <Text dimColor underline>{y.klasorde}</Text>
+                      </Button>
+                    ) : null}
+                  </Box>
+                  <Button key={'co-' + c.yol} plain onPress={() => oturumuAc($, c.oturumLink, y)}>
+                    <Text dimColor>
+                      {c.oturumBaslik} · {saat(c.zaman)}
+                    </Text>
+                  </Button>
+                </Box>
+              ))}
+            </Box>
+          ) : (
+            <Text dimColor>{y.ciktiYok}</Text>
+          )
+        ) : null}
+        {gor === 'cikti' ? null : SIRA.filter(d => d !== 'sessiz' || acik).map(d => {
           const grup = p.satirlar.filter(s => s.durum === d)
           if (!grup.length) return null
           return (
