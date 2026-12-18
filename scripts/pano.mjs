@@ -209,18 +209,21 @@ const ARKA_BASLA = [
   /"toolUseResult":\[\{"type":"text","text":"MCP tool .{0,200}?was moved to the background as task ([A-Za-z0-9_-]+)/g,
 ]
 const ARKA_BITTI = /<task-id>([A-Za-z0-9_-]+)<\/task-id>(?:(?!<task-id>).){0,2000}?<status>(completed|failed|killed|stopped)<\/status>/g
+const ARKA_DURDU = /"toolUseResult":\{"message":"Successfully stopped task: ([A-Za-z0-9_-]+)/g
 function arkaIzle(satir, arka) {
   let zaman = 0
   const zamanAl = () => zaman || (zaman = Date.parse((satir.match(/"timestamp":"([^"]+)"/) || [])[1]) || Date.now())
   if (satir.includes('"tool_result"')) for (const r of ARKA_BASLA) for (const m of satir.matchAll(r)) arka[m[1]] = zamanAl()
   if (satir.includes('<task-id>')) for (const m of satir.matchAll(ARKA_BITTI)) delete arka[m[1]]
+  // A job stopped with TaskStop sends no notice; its own result says so.
+  if (satir.includes('"tool_result"')) for (const m of satir.matchAll(ARKA_DURDU)) delete arka[m[1]]
 }
 
 function transkriptOku(dosya, onceki) {
   let boy
   try { boy = fs.statSync(dosya).size } catch { return onceki }
   // arka: background jobs (shell commands, subagents, workflows) started and not yet reported done
-  const kayit = onceki && onceki.boy <= boy && onceki.arkaV === 2 ? onceki : { boy: 0, ofset: 0, ogeler: [], arka: {}, arkaV: 2 }
+  const kayit = onceki && onceki.boy <= boy && onceki.arkaV === 3 ? onceki : { boy: 0, ofset: 0, ogeler: [], arka: {}, arkaV: 3 }
   if (kayit.ofset >= boy) return kayit
   const fd = fs.openSync(dosya, 'r')
   try {
@@ -298,7 +301,10 @@ function ciktilarUret(kayitlar) {
       const k = transkriptOku(dosya, onbellek[dosya])
       yeniOnbellek[dosya] = k
       ogeler.push(...k.ogeler)
-      const acik = Object.values(k.arka || {}).filter(z => z > Date.now() - ARKA_SAAT * 36e5)
+      // Only jobs started after your last message keep a session working: a server or emulator
+      // left running from an earlier turn is not work the session is still doing.
+      const taban = Math.max(Date.now() - ARKA_SAAT * 36e5, (o.latestUserFrameAt || 0) - 1000)
+      const acik = Object.values(k.arka || {}).filter(z => z > taban)
       if (acik.length) ARKA_ACIK.set(o.sessionId, (ARKA_ACIK.get(o.sessionId) || 0) + acik.length)
     }
     for (const y of rapordakiYollar(o)) ogeler.push({ yol: y, zaman: 0, nasil: 'rapor' })
