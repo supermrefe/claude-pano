@@ -47,7 +47,7 @@ The pane opens at the start of each session and refreshes every 30 seconds. `/pa
 3. Install it, open it and allow the permission it asks for (it runs one local script).
 4. If you put the repository somewhere else, click the gear button and give the path to `scripts/pano.mjs`.
 
-Shortcuts: `/` search, `R` refresh, `Esc` clear filters, `1` / `2` switch tabs. The counters at the top are filters.
+Shortcuts: `/` search, `R` refresh, `Esc` clear filters. The counters at the top are filters.
 
 ## Requirements
 
