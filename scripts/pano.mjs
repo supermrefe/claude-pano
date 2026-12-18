@@ -201,10 +201,25 @@ function yolTemiz(p) {
   return path.isAbsolute(y) ? y : ''
 }
 
+// Read only from the launching tool's own structured result, never from text a command printed.
+const ARKA_BASLA = [
+  /"backgroundTaskId":"([A-Za-z0-9_-]+)"/g,
+  /"status":"async_launched"[^{}]*?"(?:taskId|agentId)":"([A-Za-z0-9_-]+)"/g,
+  /"toolUseResult":\[\{"type":"text","text":"MCP tool .{0,200}?was moved to the background as task ([A-Za-z0-9_-]+)/g,
+]
+const ARKA_BITTI = /<task-id>([A-Za-z0-9_-]+)<\/task-id>(?:(?!<task-id>).){0,2000}?<status>(completed|failed|killed|stopped)<\/status>/g
+function arkaIzle(satir, arka) {
+  let zaman = 0
+  const zamanAl = () => zaman || (zaman = Date.parse((satir.match(/"timestamp":"([^"]+)"/) || [])[1]) || Date.now())
+  if (satir.includes('"tool_result"')) for (const r of ARKA_BASLA) for (const m of satir.matchAll(r)) arka[m[1]] = zamanAl()
+  if (satir.includes('<task-id>')) for (const m of satir.matchAll(ARKA_BITTI)) delete arka[m[1]]
+}
+
 function transkriptOku(dosya, onceki) {
   let boy
   try { boy = fs.statSync(dosya).size } catch { return onceki }
-  const kayit = onceki && onceki.boy <= boy ? onceki : { boy: 0, ofset: 0, ogeler: [] }
+  // arka: background jobs (shell commands, subagents, workflows) started and not yet reported done
+  const kayit = onceki && onceki.boy <= boy && onceki.arkaV === 2 ? onceki : { boy: 0, ofset: 0, ogeler: [], arka: {}, arkaV: 2 }
   if (kayit.ofset >= boy) return kayit
   const fd = fs.openSync(dosya, 'r')
   try {
@@ -214,6 +229,7 @@ function transkriptOku(dosya, onceki) {
     if (son < 0) return kayit
     const metin = buf.subarray(0, son + 1).toString('utf8')
     for (const satir of metin.split('\n')) {
+      if (satir.includes('"tool_result"') || satir.includes('task-notification')) arkaIzle(satir, kayit.arka)
       if (!satir.includes('"tool_use"')) continue
       let o
       try { o = JSON.parse(satir) } catch { continue }
@@ -253,6 +269,10 @@ function rapordakiYollar(o) {
   return [...out]
 }
 
+// Background jobs older than this are assumed gone (the app may have restarted without a notice).
+const ARKA_SAAT = 6
+const ARKA_ACIK = new Map()
+
 function ciktilarUret(kayitlar) {
   const sinir = Date.now() - CIKTI_GUN * 864e5
   const onbellek = okuJson(ONBELLEK, {})
@@ -277,6 +297,8 @@ function ciktilarUret(kayitlar) {
       const k = transkriptOku(dosya, onbellek[dosya])
       yeniOnbellek[dosya] = k
       ogeler.push(...k.ogeler)
+      const acik = Object.values(k.arka || {}).filter(z => z > Date.now() - ARKA_SAAT * 36e5)
+      if (acik.length) ARKA_ACIK.set(o.sessionId, (ARKA_ACIK.get(o.sessionId) || 0) + acik.length)
     }
     for (const y of rapordakiYollar(o)) ogeler.push({ yol: y, zaman: 0, nasil: 'rapor' })
     for (const g of ogeler) {
@@ -311,9 +333,16 @@ export function panoUret() {
       satirlar.push(satirYap(o, et))
     }
   }
-  satirlar.sort((a, b) => SIRA[a.durum] - SIRA[b.durum] || b.son - a.son)
   let ciktilar = []
   try { ciktilar = ciktilarUret(hepsi) } catch (e) { ciktilar = [] }
+  // A turn that ended while a background job still runs is still working.
+  for (const s of satirlar) {
+    const n = ARKA_ACIK.get(s.id)
+    if (!n) continue
+    s.arka = n
+    if (s.durum === 'sessiz' || s.durum === 'baskasinda') { s.durum = 'calisiyor'; s.sende = '' }
+  }
+  satirlar.sort((a, b) => SIRA[a.durum] - SIRA[b.durum] || b.son - a.son)
   return { uretildi: Date.now(), dil: DIL, kok: kayitKoku(), satirlar, ciktilar, ciktiGun: CIKTI_GUN }
 }
 

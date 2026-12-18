@@ -20,6 +20,7 @@ const YAZI = {
     yenile: 'Yenile', gizle: 'Sessizleri gizle', goster: 'Sessizleri göster',
     sende: 'Sende:', not: 'Not:', hata: 'Okunamadı:', acilmadi: 'Oturum açılamadı',
     ozet: (b: number, c: number) => `${b} bende · ${c} çalışıyor`, acildi: 'Pano açıldı.',
+    arka: (n: number) => `arka planda ${n} iş sürüyor`,
     ciktilar: 'Çıktılar', arsiv: 'Arşivlenen oturumların çıktıları', klasorde: 'klasörde', dosyaAcilmadi: 'Dosya açılamadı',
   },
   en: {
@@ -28,6 +29,7 @@ const YAZI = {
     yenile: 'Refresh', gizle: 'Hide quiet', goster: 'Show quiet',
     sende: 'Your move:', not: 'Note:', hata: 'Could not read:', acilmadi: 'Could not open the session',
     ozet: (b: number, c: number) => `${b} waiting on me · ${c} working`, acildi: 'Pano opened.',
+    arka: (n: number) => `${n} background job${n > 1 ? 's' : ''} running`,
     ciktilar: 'Outputs', arsiv: 'Outputs of archived sessions', klasorde: 'folder', dosyaAcilmadi: 'Could not open the file',
   },
 }
@@ -191,6 +193,7 @@ export const register: Register = on => {
                     <Text>{s.metin}</Text>
                     {s.sende ? <Text color="yellow">{y.sende} {s.sende}</Text> : null}
                     {s.not ? <Text dimColor>{y.not} {s.not}</Text> : null}
+                    {s.arka ? <Text dimColor>{y.arka(s.arka)}</Text> : null}
                     {cs.length ? ciktiListesi(s.link, cs) : null}
                   </Box>
                 )

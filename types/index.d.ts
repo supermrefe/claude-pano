@@ -8,6 +8,8 @@ export type PanoSatir = {
   not: string
   son: number
   ebeveyn: string | null
+  uzak?: string | null
+  arka?: number
 }
 export type PanoCikti = {
   tur: 'dosya' | 'kod' | 'artifact'
