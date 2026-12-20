@@ -322,6 +322,33 @@ function ciktilarUret(kayitlar) {
   try { fs.mkdirSync(VERI, { recursive: true }); yazAtomik(ONBELLEK, JSON.stringify(yeniOnbellek)) } catch {}
   return [...bulunan.values()].map(({ anahtar, ...g }) => g).sort((a, b) => b.zaman - a.zaman).slice(0, CIKTI_EN_COK)
 }
+// A turn the app started itself (a background job's notice, another session's message) sets
+// neither turnOpenAt nor latestUserFrameAt. The transcript still shows it: a message written
+// after the last turn edge means the turn is open. Only fresh sessions are read, tail only.
+let HARITA = null
+const TUR_PAYI = 2000
+function turSuruyor(o) {
+  const kenar = o.lastTurnEdgeAt || 0
+  if (!kenar || Date.now() - (o.lastActivityAt || 0) > 20 * 60 * 1000) return false
+  HARITA = HARITA || transkriptHaritasi()
+  const dosya = HARITA.get(o.lastAssistantCliSessionId || o.cliSessionId)
+  if (!dosya) return false
+  let son = 0
+  try {
+    const boy = fs.statSync(dosya).size
+    const n = Math.min(boy, 262144)
+    const b = Buffer.alloc(n)
+    const fd = fs.openSync(dosya, 'r')
+    try { fs.readSync(fd, b, 0, n, boy - n) } finally { fs.closeSync(fd) }
+    for (const l of b.toString('utf8').split('\n')) {
+      if (!/"type":"(assistant|user)"/.test(l)) continue
+      const t = l.match(/"timestamp":"([^"]+)"[^"]*$/) || l.match(/"timestamp":"([^"]+)"/)
+      const v = t ? Date.parse(t[1]) : 0
+      if (v > son) son = v
+    }
+  } catch { return false }
+  return son > kenar + TUR_PAYI && Date.now() - Math.max(son, o.lastActivityAt || 0) < 20 * 60 * 1000
+}
 function oturumAlan(o) { return { oturum: o.id, oturumBaslik: o.baslik, oturumLink: o.link } }
 
 export function panoUret() {
@@ -338,7 +365,9 @@ export function panoUret() {
       if (o.scheduledTaskId && !o.completedTurns) continue
       const et = etiketler[o.sessionId]
       if (et?.gizle) continue
-      satirlar.push(satirYap(o, et))
+      const s = satirYap(o, et)
+      if (s.durum !== 'calisiyor' && turSuruyor(o)) { s.durum = 'calisiyor'; s.sende = '' }
+      satirlar.push(s)
     }
   }
   let ciktilar = []
