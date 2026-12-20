@@ -122,6 +122,10 @@ function baskasinda(metin) {
   return m ? m[0] : ''
 }
 
+// A turn that only wrote a handover note or found nothing to do is housekeeping, not news:
+// such a session goes straight to "quiet" instead of "just finished".
+const RUTIN = /\bDEVIR(\.md)?\b|devir belgesi|\bzaten (kapal|g[öo]nderil|birle[sş]|yap[ıi]l)|yap[ıi]lacak ba[sş]ka bir [sş]ey kalmad|yeni [^.]{0,25}(mesaj|e-?posta|mail)[ıi]? yok/i
+
 const SIRA = { bende: 0, yarim: 1, calisiyor: 2, baskasinda: 3, yeni: 4, sessiz: 5 }
 
 function satirYap(o, etiket) {
@@ -165,6 +169,7 @@ function satirYap(o, etiket) {
     not,
     son: o.lastActivityAt || 0,
     ebeveyn: o.spawnedFrom?.sessionId || null,
+    rutin: RUTIN.test(tumMetin),
     elle: !!etiket?.durum, // a manual tag that is still in force (stale tags were dropped above)
   }
 }
@@ -381,7 +386,7 @@ export function panoUret() {
   }
   // Quiet sessions that finished recently wait under "just finished" before they go quiet.
   const yeniSinir = Date.now() - YENI_SAAT * 36e5
-  for (const s of satirlar) if (s.durum === 'sessiz' && s.son > yeniSinir && !s.elle) s.durum = 'yeni'
+  for (const s of satirlar) if (s.durum === 'sessiz' && s.son > yeniSinir && !s.elle && !s.rutin) s.durum = 'yeni'
   satirlar.sort((a, b) => SIRA[a.durum] - SIRA[b.durum] || b.son - a.son)
   return { uretildi: Date.now(), dil: DIL, kok: kayitKoku(), satirlar, ciktilar, ciktiGun: CIKTI_GUN }
 }
