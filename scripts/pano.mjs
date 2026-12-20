@@ -134,11 +134,16 @@ function satirYap(o, etiket) {
   const tw = o.turnWrapUp && (!rapor || rapor.startsWith(String(o.turnWrapUp.description || '').slice(0, 40))) ? o.turnWrapUp : null
   const taze = Date.now() - (o.lastActivityAt || 0) < 20 * 60 * 1000
   const calisiyor = taze && (!!o.turnOpenAt || (o.latestUserFrameAt || 0) > (o.lastTurnEdgeAt || 0) + 1000)
-  const soruyor = !!(o.standingAsk || pts?.asks_user || tw?.asksUser)
+  // The app's summary often marks a stop as "blocked" with a needs_action for you but no
+  // asks_user flag (a wrap_up question, a file to review). That is still waiting on you,
+  // unless the action is only someone else's (e.g. it starts with the Hoca, without you).
+  const naMetin = pts?.status_category === 'blocked' ? String(pts.needs_action || '') : ''
+  const naBaska = !!naMetin && /^\s*Hoca('?(dan|ya|ye)\b|:)/i.test(naMetin) && !/Barlas|\bsen\b|kendin/i.test(naMetin)
+  const soruyor = !!(o.standingAsk || pts?.asks_user || tw?.asksUser || (naMetin && !naBaska))
   const yarim = !!(o.interruptedAwaitingPerson || o.lastTurnCutShort)
   const tumMetin = [rapor, tw?.description, tw?.needsUser, pts?.status_detail, pts?.needs_action].filter(Boolean).join(' ⏎ ')
   const hk = onayListesi(tumMetin)
-  const baska = baskasinda([tw?.description, rapor].filter(Boolean).join(' ⏎ '))
+  const baska = naBaska ? naMetin.slice(0, 120) : baskasinda([tw?.description, rapor].filter(Boolean).join(' ⏎ '))
 
   let durum = calisiyor ? 'calisiyor' : yarim ? 'yarim' : soruyor || hk ? 'bende' : baska ? 'baskasinda' : 'sessiz'
   let metin = ilkParca(parcaSec(tw?.description, rapor, pts?.status_detail, pts?.needs_action))
