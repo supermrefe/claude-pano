@@ -81,7 +81,7 @@ Some things the summaries do not say. Put a `pano_etiket.json` in the data folde
 }
 ```
 
-`durum` is one of `bende`, `yarim`, `calisiyor`, `baskasinda`, `yeni`, `sessiz`. `tarih` is a time in milliseconds; once the session moves after it, the tag drops and the live summary takes over again. `"gizle": true` hides a session.
+`durum` is one of `bende`, `yarim`, `calisiyor`, `baskasinda`, `yeni`, `sessiz` (`arsiv` is set by the script for archived sessions; the `arsivGun` setting, default 7, sets how many days of them are listed). `tarih` is a time in milliseconds; once the session moves after it, the tag drops and the live summary takes over again. `"gizle": true` hides a session.
 
 ## Caveat
 

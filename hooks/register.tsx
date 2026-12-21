@@ -11,26 +11,26 @@ const acikCikti = atom({ plugin: 'pano', key: 'acikCikti' } as const, [] as stri
 const sessizAcik = atom({ plugin: 'pano', key: 'sessizAcik' } as const, false, { shape: 'sessiz-1' })
 
 type Durum = PanoSatir['durum']
-const SIRA: Durum[] = ['bende', 'yarim', 'calisiyor', 'baskasinda', 'yeni', 'sessiz']
+const SIRA: Durum[] = ['bende', 'yarim', 'calisiyor', 'baskasinda', 'yeni', 'sessiz', 'arsiv']
 
 const YAZI = {
   tr: {
     bende: 'Bende bekleyen', yarim: 'Yarım kalan', calisiyor: 'Çalışıyor',
-    baskasinda: 'Başkasında bekleyen', yeni: 'Yeni biten', sessiz: 'Sessiz / tamamlandı',
-    yenile: 'Yenile', gizle: 'Sessizleri gizle', goster: 'Sessizleri göster',
+    baskasinda: 'Başkasında bekleyen', yeni: 'Yeni biten', sessiz: 'Sessiz / tamamlandı', arsiv: 'Arşivlenen (son 7 gün)',
+    yenile: 'Yenile', gizle: 'Sessiz ve arşivi gizle', goster: 'Sessiz ve arşivi göster',
     sende: 'Sende:', not: 'Not:', hata: 'Okunamadı:', acilmadi: 'Oturum açılamadı',
     ozet: (b: number, c: number) => `${b} bende · ${c} çalışıyor`, acildi: 'Pano açıldı.',
     arka: (n: number) => `arka planda ${n} iş sürüyor`,
-    ciktilar: 'Çıktılar', arsiv: 'Arşivlenen oturumların çıktıları', klasorde: 'klasörde', dosyaAcilmadi: 'Dosya açılamadı',
+    ciktilar: 'Çıktılar', arsivCikti: 'Daha eski arşivlenmiş oturumların çıktıları', klasorde: 'klasörde', dosyaAcilmadi: 'Dosya açılamadı',
   },
   en: {
     bende: 'Waiting on me', yarim: 'Interrupted', calisiyor: 'Working',
-    baskasinda: 'Waiting on others', yeni: 'Just finished', sessiz: 'Quiet / done',
-    yenile: 'Refresh', gizle: 'Hide quiet', goster: 'Show quiet',
+    baskasinda: 'Waiting on others', yeni: 'Just finished', sessiz: 'Quiet / done', arsiv: 'Archived (last 7 days)',
+    yenile: 'Refresh', gizle: 'Hide quiet and archived', goster: 'Show quiet and archived',
     sende: 'Your move:', not: 'Note:', hata: 'Could not read:', acilmadi: 'Could not open the session',
     ozet: (b: number, c: number) => `${b} waiting on me · ${c} working`, acildi: 'Pano opened.',
     arka: (n: number) => `${n} background job${n > 1 ? 's' : ''} running`,
-    ciktilar: 'Outputs', arsiv: 'Outputs of archived sessions', klasorde: 'folder', dosyaAcilmadi: 'Could not open the file',
+    ciktilar: 'Outputs', arsivCikti: 'Outputs of older archived sessions', klasorde: 'folder', dosyaAcilmadi: 'Could not open the file',
   },
 }
 
@@ -41,6 +41,7 @@ const RENK: Record<Durum, string> = {
   baskasinda: '#a371f7',
   yeni: '#3fd0c9',
   sessiz: '#3fb68b',
+  arsiv: '#9aa1ad',
 }
 
 const betik = ($: EngineInterface) => `${$.plugin.root}/scripts/pano.mjs`
@@ -169,11 +170,11 @@ export const register: Register = on => {
             {y.yenile}
           </Button>
           <Button key="sessiz" onPress={() => update($, sessizAcik, v => !v)}>
-            {acik ? y.gizle : `${y.goster} (${say('sessiz')})`}
+            {acik ? y.gizle : `${y.goster} (${say('sessiz') + say('arsiv')})`}
           </Button>
         </Box>
         {p.hata ? <Text color="red">{y.hata} {p.hata}</Text> : null}
-        {SIRA.filter(d => d !== 'sessiz' || acik).map(d => {
+        {SIRA.filter(d => (d !== 'sessiz' && d !== 'arsiv') || acik).map(d => {
           const grup = p.satirlar.filter(s => s.durum === d)
           if (!grup.length) return null
           return (
@@ -205,7 +206,7 @@ export const register: Register = on => {
         {acik && arsiv.length ? (
           <Box key="arsiv" flexDirection="column">
             <Text bold>
-              {y.arsiv} ({arsiv.length})
+              {y.arsivCikti} ({arsiv.length})
             </Text>
             {arsiv.map(([link, cs]) => (
               <Box key={'ar-' + link} flexDirection="column" paddingLeft={1}>

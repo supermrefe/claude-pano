@@ -21,6 +21,7 @@ const ETIKET = path.join(VERI, 'pano_etiket.json')
 const AYAR = (() => { try { return JSON.parse(fs.readFileSync(path.join(VERI, 'pano_ayar.json'), 'utf8')) } catch { return {} } })()
 const ONBELLEK = path.join(VERI, 'pano_cikti_onbellek.json')
 const CIKTI_GUN = Number(AYAR.ciktiGun) || 3 // how many days of outputs to list
+const ARSIV_GUN = Number(AYAR.arsivGun) || 7 // archived sessions from this many days show under "archived"
 const YENI_SAAT = Number(AYAR.yeniSaat) || 6 // sessions that finished within this many hours show as "just finished"
 const CIKTI_EN_COK = 150
 
@@ -42,13 +43,13 @@ const DIL = dilSec()
 const METIN = {
   tr: {
     bende: 'Bende bekleyen', yarim: 'Yarım kalan', calisiyor: 'Çalışıyor',
-    baskasinda: 'Başkasında bekleyen', yeni: 'Yeni biten', sessiz: 'Sessiz / tamamlandı',
+    baskasinda: 'Başkasında bekleyen', yeni: 'Yeni biten', sessiz: 'Sessiz / tamamlandı', arsiv: 'Arşivlenen', arsivNot: 'yalnız uygulamada listelenir',
     ozetYok: '(henüz özet yok)', yalnizEn: ' (yalnız İngilizce özet var)',
     onay: 'Onay / karar listesi: ', onayBekliyor: 'Onay bekliyor', sende: 'Sende:', pano: 'Pano', ciktilar: 'Son çıktılar',
   },
   en: {
     bende: 'Waiting on me', yarim: 'Interrupted', calisiyor: 'Working',
-    baskasinda: 'Waiting on others', yeni: 'Just finished', sessiz: 'Quiet / done',
+    baskasinda: 'Waiting on others', yeni: 'Just finished', sessiz: 'Quiet / done', arsiv: 'Archived', arsivNot: 'listed in the app only',
     ozetYok: '(no summary yet)', yalnizEn: '',
     onay: 'Approval / decision items: ', onayBekliyor: 'Awaiting approval', sende: 'Your move:', pano: 'Pano', ciktilar: 'Recent outputs',
   },
@@ -126,7 +127,7 @@ function baskasinda(metin) {
 // such a session goes straight to "quiet" instead of "just finished".
 const RUTIN = /\bDEVIR(\.md)?\b|devir belgesi|\bzaten (kapal|g[öo]nderil|birle[sş]|yap[ıi]l)|yap[ıi]lacak ba[sş]ka bir [sş]ey kalmad|yeni [^.]{0,25}(mesaj|e-?posta|mail)[ıi]? yok/i
 
-const SIRA = { bende: 0, yarim: 1, calisiyor: 2, baskasinda: 3, yeni: 4, sessiz: 5 }
+const SIRA = { bende: 0, yarim: 1, calisiyor: 2, baskasinda: 3, yeni: 4, sessiz: 5, arsiv: 6 }
 
 function satirYap(o, etiket) {
   const pts = o.postTurnSummary && o.postTurnSummaryFor && o.postTurnSummaryFor === o.lastAssistantUuid ? o.postTurnSummary : null
@@ -365,16 +366,22 @@ export function panoUret() {
   const etiketler = okuJson(ETIKET, {})
   const satirlar = []
   const hepsi = []
+  const arsiv = []
+  const arsivSinir = Date.now() - ARSIV_GUN * 864e5
   for (const k of kayitKlasorleri()) {
     for (const f of fs.readdirSync(k)) {
       if (!f.startsWith('local_') || !f.endsWith('.json')) continue
       const o = okuJson(path.join(k, f), null)
       if (!o || !o.sessionId) continue
       if (!(o.scheduledTaskId && !o.completedTurns)) hepsi.push(o)
-      if (o.isArchived) continue
       if (o.scheduledTaskId && !o.completedTurns) continue
       const et = etiketler[o.sessionId]
       if (et?.gizle) continue
+      if (o.isArchived) {
+        const ne = o.archiveSetAtMs || o.lastActivityAt || 0
+        if (ne > arsivSinir) arsiv.push({ ...satirYap(o, null), durum: 'arsiv', sende: '', son: ne })
+        continue
+      }
       const s = satirYap(o, et)
       if (s.durum !== 'calisiyor' && turSuruyor(o)) { s.durum = 'calisiyor'; s.sende = '' }
       satirlar.push(s)
@@ -393,6 +400,7 @@ export function panoUret() {
   const yeniSinir = Date.now() - YENI_SAAT * 36e5
   for (const s of satirlar) if (s.durum === 'sessiz' && s.son > yeniSinir && !s.elle && !s.rutin) s.durum = 'yeni'
   satirlar.sort((a, b) => SIRA[a.durum] - SIRA[b.durum] || b.son - a.son)
+  satirlar.push(...arsiv.sort((a, b) => b.son - a.son))
   return { uretildi: Date.now(), dil: DIL, kok: kayitKoku(), satirlar, ciktilar, ciktiGun: CIKTI_GUN }
 }
 
@@ -408,6 +416,8 @@ export function mdYap(p) {
   for (const d of Object.keys(SIRA)) {
     const grup = p.satirlar.filter(s => s.durum === d)
     if (!grup.length) continue
+    // Archived sessions would drown the daily report: count them, list them in the app.
+    if (d === 'arsiv') { out.push(`**${METIN.arsiv}** (${grup.length}) · ${METIN.arsivNot}`, ''); continue }
     out.push(`**${METIN[d]}** (${grup.length})`)
     for (const s of grup) {
       let l = `- [${s.baslik}](${s.link}): ${s.metin}`

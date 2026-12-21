@@ -2,7 +2,7 @@ export type PanoSatir = {
   id: string
   baslik: string
   link: string
-  durum: 'bende' | 'yarim' | 'calisiyor' | 'baskasinda' | 'yeni' | 'sessiz'
+  durum: 'bende' | 'yarim' | 'calisiyor' | 'baskasinda' | 'yeni' | 'sessiz' | 'arsiv'
   metin: string
   sende: string
   not: string
